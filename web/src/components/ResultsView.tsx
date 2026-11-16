@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import type { Locale } from '@/i18n/config'
@@ -10,12 +10,19 @@ import { buildResults, type ResultRow } from '@/lib/fit/results'
 import { useFitData, useProfile } from '@/lib/fit/use-fit'
 import type { Tier } from '@/lib/fit/types'
 import FitReasons from './FitReasons'
-import SourceNote from './SourceNote'
 
 type Region = 'all' | 'tw' | 'us'
 type Props = { locale: Locale; fit: Dictionary['fit']; t: Dictionary['results'] }
 
 const PAGE = 20
+const noopSubscribe = () => () => {}
+
+const TIER_STYLE: Record<Tier, string> = {
+  reach: 'border-red-600 text-red-700 dark:text-red-400',
+  match: 'border-amber-600 text-amber-700 dark:text-amber-400',
+  safety: 'border-green-700 text-green-800 dark:text-green-400',
+  insufficient: 'border-line text-subtle',
+}
 const COLUMNS: Tier[] = ['reach', 'match', 'safety']
 
 export default function ResultsView(props: Props) {
@@ -41,6 +48,8 @@ function WithRegion(props: Props) {
 
 function Inner({ locale, fit, t, region }: Props & { region: Region | null }) {
   const profile = useProfile()
+  // false on the server and the first client render, so SSR and hydration match.
+  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false)
   const tw = useFitData(profile && region && region !== 'us' ? 'TW' : null)
   const us = useFitData(profile && region && region !== 'tw' ? 'US' : null)
   const needTw = region !== 'us'
@@ -52,6 +61,7 @@ function Inner({ locale, fit, t, region }: Props & { region: Region | null }) {
     return buildResults(profile, sets)
   }, [profile, region, needTw, needUs, tw.data, us.data])
 
+  if (!mounted) return <p className="text-subtle">{t.loading}</p>
   if (!profile) {
     return (
       <div className="space-y-3">
@@ -139,8 +149,8 @@ function Insufficient({ rows, locale, fit, t }: Props & { rows: ResultRow[] }) {
 
 function Card({ row, locale, fit }: { row: ResultRow; locale: Locale; fit: Dictionary['fit'] }) {
   const { program, inst, fit: result } = row
-  const first = result.reasons[0]
-  const withSource = result.reasons.find((r) => r.source)
+  // Show one reason together with its own source: the first reason if it has one, else the first sourced reason.
+  const shown = result.reasons[0]?.source ? result.reasons[0] : (result.reasons.find((r) => r.source) ?? result.reasons[0])
   const programName =
     program.code === 'all' && inst.country === 'US'
       ? displayName(locale, inst.nameZh, inst.nameEn)
@@ -157,17 +167,13 @@ function Card({ row, locale, fit }: { row: ResultRow; locale: Locale; fit: Dicti
           {displayName(locale, inst.nameZh, inst.nameEn)}
         </Link>
       </p>
-      {result.approximate && <p className="text-xs text-subtle">{fit.approximate}</p>}
-      {first && <FitReasons reasons={[{ ...first, source: undefined }]} labels={fit} locale={locale} />}
-      {withSource?.source && (
-        <SourceNote
-          name={withSource.source.name}
-          url={withSource.source.url}
-          fetchedAt={withSource.source.fetchedAt}
-          locale={locale}
-          labels={{ source: fit.source, fetched: fit.fetched }}
-        />
-      )}
+      <p className="flex flex-wrap items-center gap-2">
+        <span data-tier={result.tier} className={`rounded border px-2 py-0.5 text-sm font-medium ${TIER_STYLE[result.tier]}`}>
+          {fit[result.tier]}
+        </span>
+        {result.approximate && <span className="text-xs text-subtle">{fit.approximate}</span>}
+      </p>
+      {shown && <FitReasons reasons={[shown]} labels={fit} locale={locale} />}
     </li>
   )
 }
