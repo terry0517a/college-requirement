@@ -38,6 +38,13 @@ export default async function HomePage({ params }: PageProps<'/[locale]'>) {
             {dict.home.searchButton}
           </button>
         </form>
+        <Link
+          href={`/${locale}/profile`}
+          prefetch={false}
+          className="inline-block rounded bg-brand px-4 py-2 text-white"
+        >
+          {dict.home.profileCta}
+        </Link>
       </section>
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">{dict.home.browseByRegion}</h2>
