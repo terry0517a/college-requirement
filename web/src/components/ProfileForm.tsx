@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import {
   GSAT_SUBJECTS,
   LIMITS,
-  emptyProfile,
   parseProfile,
   type ExperienceType,
   type Profile,
@@ -71,7 +70,7 @@ function fromProfile(p: Profile): State {
 
 const numOrNull = (v: string) => (v.trim() === '' ? null : Number(v))
 
-function toProfile(s: State): Profile {
+function toProfile(s: State): Profile | null {
   let grades: unknown = null
   if (s.system === 'tw_gsat') {
     const gsat: Record<string, number> = {}
@@ -98,7 +97,7 @@ function toProfile(s: State): Profile {
     experiences: s.experiences.map((x) => ({ type: x.type, name: x.name, summary: x.summary, duration: x.duration })),
     updatedAt: new Date().toISOString(),
   }
-  return parseProfile(raw) ?? emptyProfile()
+  return parseProfile(raw)
 }
 
 const input = 'w-full rounded border border-line bg-page px-2 py-1'
@@ -116,6 +115,7 @@ export default function ProfileForm({
 }) {
   const router = useRouter()
   const [s, setS] = useState<State>(blank)
+  const [error, setError] = useState(false)
 
   // Read after mount so server and first client render match.
   useEffect(() => {
@@ -138,7 +138,7 @@ export default function ProfileForm({
     setS((o) => ({ ...o, [key]: o[key].map((x, j) => (j === i ? { ...x, ...patch } : x)) }))
   }
 
-  function itemList(key: 'projects' | 'experiences', types: [string, string][], title: string) {
+  function itemList(key: 'projects' | 'experiences', types: [string, string][], title: string, addLabel: string) {
     const list = s[key]
     const isProject = key === 'projects'
     return (
@@ -181,8 +181,7 @@ export default function ProfileForm({
             className={btn}
             onClick={() => setS((o) => ({ ...o, [key]: [...o[key], { type: types[0][0], name: '', summary: '', year: '', duration: '' }] }))}
           >
-            {t.add}
-            {title}
+            {addLabel}
           </button>
         )}
       </section>
@@ -194,7 +193,13 @@ export default function ProfileForm({
       className="min-w-0 space-y-8"
       onSubmit={(e) => {
         e.preventDefault()
-        writeProfile(toProfile(s))
+        const p = toProfile(s)
+        if (!p) {
+          setError(true)
+          return
+        }
+        setError(false)
+        writeProfile(p)
         router.push(`/${locale}/results`)
       }}
     >
@@ -300,9 +305,10 @@ export default function ProfileForm({
         )}
       </section>
 
-      {itemList('projects', projectTypes, t.projectsTitle)}
-      {itemList('experiences', experienceTypes, t.experiencesTitle)}
+      {itemList('projects', projectTypes, t.projectsTitle, t.addProject)}
+      {itemList('experiences', experienceTypes, t.experiencesTitle, t.addExperience)}
 
+      {error && <p role="alert" className="text-sm text-red-600">{t.saveError}</p>}
       <div className="flex gap-3">
         <button type="submit" className="rounded bg-brand px-4 py-2 text-white">{t.save}</button>
         <button

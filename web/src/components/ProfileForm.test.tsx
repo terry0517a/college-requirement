@@ -62,3 +62,15 @@ test('shows the privacy note', () => {
   render(ui())
   expect(screen.getByText('檔案只存在這台裝置的瀏覽器，不會上傳。')).toBeTruthy()
 })
+
+test('does not overwrite storage or navigate when the profile cannot be parsed', async () => {
+  const schema = await import('@/lib/profile/schema')
+  window.localStorage.setItem('profile:v1', 'KEEP')
+  const spy = vi.spyOn(schema, 'parseProfile').mockReturnValueOnce(null)
+  render(ui())
+  fireEvent.click(screen.getByRole('button', { name: '儲存並看結果' }))
+  expect(window.localStorage.getItem('profile:v1')).toBe('KEEP')
+  expect(push).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert').textContent).toBe(zh.profile.saveError)
+  spy.mockRestore()
+})
