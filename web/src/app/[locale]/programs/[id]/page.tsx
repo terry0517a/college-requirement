@@ -9,6 +9,7 @@ import type { ProgramDetail } from '@/lib/queries/program'
 import { safeHttpUrl } from '@/lib/url'
 import { parseId } from '@/lib/ids'
 import CompareButton from '@/components/CompareButton'
+import FitBadge from '@/components/FitBadge'
 import DistributionTable from '@/components/DistributionTable'
 import NoData from '@/components/NoData'
 import SieveTable from '@/components/SieveTable'
@@ -78,6 +79,7 @@ function ProgramView({ detail, locale, dict }: { detail: ProgramDetail; locale: 
     <div className="min-w-0 space-y-10 pt-4">
       <section className="space-y-3">
         <h1 className="text-2xl font-bold break-words">{name}</h1>
+        <FitBadge programId={p.id} country={i.country} labels={dict.fit} locale={locale} detail />
         <p className="break-words">
           <Link href={`/${locale}/schools/${i.id}`} prefetch={false} className="text-brand hover:underline">
             {schoolName}

@@ -4,6 +4,7 @@ import type { Dictionary } from '@/i18n/dictionaries'
 import { formatDate, formatMoney, listSep } from '@/lib/format'
 import { displayName } from '@/lib/names'
 import type { ExploreItem } from '@/lib/queries/explore'
+import FitSummary from './FitSummary'
 import SourceNote from './SourceNote'
 
 export default function InstitutionCard({
@@ -42,6 +43,7 @@ export default function InstitutionCard({
         </Link>
       </h2>
       {other && <p className="text-sm text-subtle break-words">{other}</p>}
+      <FitSummary instId={item.id} country={item.country} labels={dict.fit} />
       <p className="mt-1 text-sm text-subtle">
         {[
           item.country === 'TW' ? t.countryTW : t.countryUS,
@@ -80,7 +82,14 @@ export default function InstitutionCard({
       {item.matchedPrograms.length > 0 && (
         <div className="mt-2 text-sm">
           <span className="text-subtle">{t.matchedPrograms}{locale === 'zh' ? '：' : ': '}</span>
-          {item.matchedPrograms.map((p) => displayName(locale, p.nameZh, p.nameEn)).join(listSep(locale))}
+          {item.matchedPrograms.map((p, idx) => (
+            <span key={p.id}>
+              {idx > 0 && listSep(locale)}
+              <Link href={`/${locale}/programs/${p.id}`} prefetch={false} className="text-brand hover:underline">
+                {displayName(locale, p.nameZh, p.nameEn)}
+              </Link>
+            </span>
+          ))}
         </div>
       )}
       <div className="mt-3">

@@ -125,7 +125,7 @@ function usFit(profile: Profile, inst: FitInstitution): FitResult {
   }
 }
 
-function modifiers(profile: Profile, inst: FitInstitution): { delta: number; reasons: Reason[] } {
+export function modifiers(profile: Profile, inst: FitInstitution): { delta: number; reasons: Reason[] } {
   let delta = 0
   const reasons: Reason[] = []
   const wanted = new Set(profile.fields.flatMap((f) => FIELD_TO_OPENALEX[f] ?? []))

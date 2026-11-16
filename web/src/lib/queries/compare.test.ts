@@ -1,6 +1,21 @@
 // @vitest-environment node
 import { getCompareItems, type CompareItem } from './compare'
 
+// Route every query through one transaction so the test can insert rows and roll back.
+const { target } = vi.hoisted(() => ({ target: { current: null as unknown } }))
+vi.mock('@/db/client', async (orig) => {
+  const real = await orig<typeof import('@/db/client')>()
+  const sql = new Proxy(real.sql, {
+    apply: (t, thisArg, args) => Reflect.apply((target.current ?? t) as never, thisArg, args),
+    get: (t, prop) => {
+      const base = (target.current ?? t) as object
+      const v = Reflect.get(base, prop) as unknown
+      return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(base) : v
+    },
+  })
+  return { ...real, sql }
+})
+
 const series = (a: CompareItem['admission']) => a?.series ?? []
 
 test('compare items keep order and skip missing', async () => {
@@ -24,4 +39,27 @@ test('US item uses school-level data, has tuition, strengths and url-bearing sou
 })
 test('empty input', async () => {
   expect(await getCompareItems([])).toEqual([])
+})
+
+test('US requirementSummary skips a newer year that has no SAT/ACT data', async () => {
+  const real = (await vi.importActual<typeof import('@/db/client')>('@/db/client')).sql
+  class Rollback extends Error {}
+  let year: number | undefined
+  try {
+    await real.begin(async (tx) => {
+      await tx`insert into admission_stat (program_id, year, pathway, admission_rate, source_id, source_url, fetched_at)
+        values (1001, 2025, 'us_freshman', 0.03, 4, 'https://collegescorecard.ed.gov/school/?243744', now())`
+      target.current = tx
+      try {
+        const [item] = await getCompareItems([1002])
+        year = item.requirementSummary?.year
+      } finally {
+        target.current = null
+      }
+      throw new Rollback()
+    })
+  } catch (e) {
+    if (!(e instanceof Rollback)) throw e
+  }
+  expect(year).toBe(2024)
 })

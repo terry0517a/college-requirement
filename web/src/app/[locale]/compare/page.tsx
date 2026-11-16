@@ -9,6 +9,7 @@ import { getCompareItemsCached } from '@/lib/data'
 import { formatMoney, formatPercent, formatRange, listSep } from '@/lib/format'
 import { displayName } from '@/lib/names'
 import type { CompareItem } from '@/lib/queries/compare'
+import FitBadge from '@/components/FitBadge'
 import NoData from '@/components/NoData'
 import CompareRedirect from '@/components/CompareRedirect'
 import SourceNote from '@/components/SourceNote'
@@ -83,6 +84,10 @@ function CompareTable({ items, locale, dict }: { items: CompareItem[]; locale: L
     { label: t.country, render: (i) => (i.institution.country === 'TW' ? t.tw : t.us) },
     { label: t.control, render: (i) => (i.institution.control ? dict.explore[i.institution.control] : <Dash />) },
     { label: t.field, render: (i) => (i.field ? displayName(locale, i.field.nameZh, i.field.nameEn) : <Dash />) },
+    {
+      label: dict.fit.yourFit,
+      render: (i) => <FitBadge programId={i.programId} country={i.institution.country} labels={dict.fit} locale={locale} />,
+    },
     {
       label: t.requirement,
       render: (i) => {
