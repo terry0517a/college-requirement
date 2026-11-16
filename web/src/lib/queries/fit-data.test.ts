@@ -7,8 +7,8 @@ test('TW: program 101 has latest sieve (2026) and thresholds as numbers', async 
   expect(p.tw!.sieve).toMatchObject({
     year: 2026,
     steps: [
-      { subjects: ['英文', '自然'], min: 26 },
-      { subjects: ['數學A'], min: 15 },
+      { label: expect.any(String), subjects: ['英文', '自然'], min: 26 },
+      { label: expect.any(String), subjects: ['數學A'], min: 15 },
     ],
   })
   expect(p.tw!.sieve!.source).toMatchObject({ name: '大學甄選入學委員會', url: 'https://www.cac.edu.tw/apply115/pict/001.png' })

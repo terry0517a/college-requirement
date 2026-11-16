@@ -84,7 +84,7 @@ export async function getFitData(country: 'TW' | 'US'): Promise<FitData> {
     for (const r of sieves) {
       sieveMap.set(r.program_id, {
         year: r.year,
-        steps: r.sieve.map((s) => ({ subjects: s.subjects, min: toNum(s.min_score) })),
+        steps: r.sieve.map((s) => ({ label: s.label, subjects: s.subjects, min: toNum(s.min_score) })),
         source: prov(r),
       })
     }

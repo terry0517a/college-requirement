@@ -32,6 +32,13 @@ test('badge appears on program page and compare row after profile is saved', asy
   await expect(page.locator('[data-tier="match"]').first()).toBeVisible()
 })
 
+test('converted US result card also shows the original GSAT levels', async ({ page }) => {
+  await saveProfile(page)
+  await page.goto('/zh/results?region=us')
+  await expect(page.getByText('近似換算').first()).toBeVisible()
+  await expect(page.getByText(/原始級分 .*英文 15/).first()).toBeVisible()
+})
+
 test('corrupted profile does not break pages', async ({ page }) => {
   await page.goto('/zh')
   await page.evaluate(() => localStorage.setItem('profile:v1', '{bad'))

@@ -8,6 +8,7 @@ export const TIER_ORDER: Tier[] = ['reach', 'match', 'safety', 'insufficient']
 
 const LABELS: readonly string[] = ['頂標', '前標', '均標', '後標', '底標']
 const LISTENING_RANK: Record<string, number> = { A: 3, B: 2, C: 1, F: 0 }
+const round10 = (n: number) => Math.round(n / 10) * 10
 const isGsat = (s: string): s is GsatSubject => (GSAT_SUBJECTS as readonly string[]).includes(s)
 
 const insufficient = (reason: Reason): FitResult => ({ tier: 'insufficient', score: 0, approximate: false, reasons: [reason] })
@@ -28,27 +29,27 @@ function twFit(profile: Profile, program: FitProgram): FitResult {
     for (const [subject, label] of Object.entries(thresholds.values)) {
       if (subject === '英聽') {
         if (!(label in LISTENING_RANK)) {
-          blockers.push(reason('unknownSubject', { subject }, thresholds.source))
+          blockers.push(reason('unknownSubject', { subject, year: thresholds.year }, thresholds.source))
         } else if (g.listening === null) {
-          blockers.push(reason('missingSubject', { subject }, thresholds.source))
+          blockers.push(reason('missingSubject', { subject, year: thresholds.year }, thresholds.source))
         } else if (LISTENING_RANK[g.listening] < LISTENING_RANK[label]) {
-          failures.push(reason('belowThreshold', { subject, label, value: label, score: g.listening }, thresholds.source))
+          failures.push(reason('belowListening', { subject, label, score: g.listening, year: thresholds.year }, thresholds.source))
         }
         continue
       }
       if (!isGsat(subject) || !LABELS.includes(label)) {
-        blockers.push(reason('unknownSubject', { subject }, thresholds.source))
+        blockers.push(reason('unknownSubject', { subject, year: thresholds.year }, thresholds.source))
         continue
       }
       const std = standardValue(subject, label as StandardLabel, thresholds.year)
       if (!std) {
-        blockers.push(reason('unknownSubject', { subject }, thresholds.source))
+        blockers.push(reason('unknownSubject', { subject, year: thresholds.year }, thresholds.source))
         continue
       }
       usedStandardsYear = std.year
       const level = g.gsat[subject]
-      if (level === undefined) blockers.push(reason('missingSubject', { subject }, thresholds.source))
-      else if (level < std.value) failures.push(reason('belowThreshold', { subject, label, value: std.value, score: level }, thresholds.source))
+      if (level === undefined) blockers.push(reason('missingSubject', { subject, year: thresholds.year }, thresholds.source))
+      else if (level < std.value) failures.push(reason('belowThreshold', { subject, label, value: std.value, score: level, year: thresholds.year }, thresholds.source))
     }
   }
   const info: Reason[] = []
@@ -60,7 +61,12 @@ function twFit(profile: Profile, program: FitProgram): FitResult {
   if (blockers.length > 0) return insufficient(blockers[0])
 
   const steps = sieve ? sieve.steps.filter((s) => s.min !== null) : []
-  if (!sieve || steps.length === 0) return insufficient(reason('noSieve', {}, thresholds?.source))
+  if (!sieve || steps.length === 0) return insufficient(reason('noSieve', thresholds ? { year: thresholds.year } : {}, thresholds?.source))
+
+  // A step whose subjects could not be identified (empty list) cannot be scored: not enough data.
+  for (const step of steps) {
+    if (step.subjects.length === 0) return insufficient(reason('unknownSubject', { subject: step.label || '—', year: sieve.year }, sieve.source))
+  }
 
   let worst: { margin: number; subjects: string; score: number; min: number } | null = null
   for (const step of steps) {
@@ -99,7 +105,7 @@ function usFit(profile: Profile, inst: FitInstitution): FitResult {
     if (!conv) return insufficient(reason('tooFewSubjects'))
     sat = conv.sat
     approximate = true
-    const raw = Object.entries(g.gsat).map(([s, v]) => `${s}${v}`).join(' ')
+    const raw = Object.entries(g.gsat).map(([s, v]) => `${s} ${v}`).join(', ')
     info.push(reason('convertedFromGsat', { sat, percentile: Math.round(conv.percentile * 10) / 10, subjects: conv.subjects, gsat: raw }))
   } else if (g.sat) {
     sat = g.sat.rw + g.sat.math
@@ -121,7 +127,7 @@ function usFit(profile: Profile, inst: FitInstitution): FitResult {
     tier,
     score,
     approximate,
-    reasons: [reason('satVsRange', { sat, p25, p75, years: years.join(',') }, source), ...info],
+    reasons: [reason('satVsRange', { sat, p25: round10(p25), p75: round10(p75), years: years.join(',') }, source), ...info],
   }
 }
 

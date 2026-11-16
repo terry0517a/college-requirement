@@ -19,7 +19,7 @@ export type FitProgram = {
   field: string | null
   code: string | null
   tw: {
-    sieve: { year: number; steps: { subjects: string[]; min: number | null }[]; source: Prov } | null
+    sieve: { year: number; steps: { label: string; subjects: string[]; min: number | null }[]; source: Prov } | null
     thresholds: { year: number; values: Record<string, string>; source: Prov } | null
   } | null
 }
@@ -31,6 +31,7 @@ export type ReasonKey =
   | 'missingSubject'
   | 'unknownSubject'
   | 'belowThreshold'
+  | 'belowListening'
   | 'noSieve'
   | 'sieveMargin'
   | 'standardsYear'

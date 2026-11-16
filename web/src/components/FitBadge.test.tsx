@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import zh from '@/i18n/zh.json'
 import type { FitData } from '@/lib/fit/types'
 
-const prov = { name: '大學甄選入學委員會', url: 'https://www.cac.edu.tw/x', fetchedAt: '2026-10-30T03:00:00.000Z' }
+const prov = { name: '大學甄選入學委員會', url: 'https://www.cac.edu.tw/x', fetchedAt: '2025-10-30T03:00:00.000Z' }
 const data: FitData = {
   institutions: [{ id: 1, country: 'TW', nameZh: '台大', nameEn: null, region: null, tuition: null, strengthFields: [], sat: null }],
   programs: [
@@ -14,7 +14,7 @@ const data: FitData = {
       nameEn: null,
       field: 'cs',
       code: '001',
-      tw: { sieve: { year: 2026, steps: [{ subjects: ['英文', '自然'], min: 26 }, { subjects: ['數學A'], min: 15 }], source: prov }, thresholds: null },
+      tw: { sieve: { year: 2026, steps: [{ label: 'a', subjects: ['英文', '自然'], min: 26 }, { label: 'b', subjects: ['數學A'], min: 15 }], source: prov }, thresholds: null },
     },
   ],
 }
@@ -72,5 +72,24 @@ test('non-detail badge shows the source and year of the data used', async () => 
   const { container } = await mount()
   await waitFor(() => expect(container.querySelector('[data-tier="match"]')).not.toBeNull())
   expect(container.textContent).toContain('大學甄選入學委員會')
-  expect(container.textContent).toContain('2026')
+  // fetchedAt is 2025, so the 2026 below can only come from the labelled data year.
+  expect(container.textContent).toContain('2026 年資料')
+})
+
+test('US badge shows the labelled data years list', async () => {
+  const us: FitData = {
+    institutions: [
+      { id: 2, country: 'US', nameZh: null, nameEn: 'Stanford', region: 'CA', tuition: null, strengthFields: [], sat: { p25: 1500, p75: 1570, years: [2024, 2023], source: prov } },
+    ],
+    programs: [{ id: 1001, instId: 2, nameZh: null, nameEn: null, field: null, code: 'all', tw: null }],
+  }
+  window.localStorage.setItem(
+    'profile:v1',
+    JSON.stringify({ ...profile, grades: { system: 'us', gpa: null, sat: { rw: 750, math: 800 }, act: null } }),
+  )
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(us))))
+  const { default: FitBadge } = await import('./FitBadge')
+  const { container } = render(<FitBadge programId={1001} country="US" labels={zh.fit} />)
+  await waitFor(() => expect(container.querySelector('[data-tier="match"]')).not.toBeNull())
+  expect(container.textContent).toContain('2024、2023 年資料')
 })

@@ -107,7 +107,7 @@ function Column({ tier, rows, locale, fit, t }: Props & { tier: Tier; rows: Resu
   return (
     <section aria-label={fit[tier]} className="min-w-0 space-y-3">
       <h2 className="text-lg font-semibold">
-        {fit[tier]}（{rows.length}）
+        {fit[tier]}{t.count.replace('{n}', String(rows.length))}
       </h2>
       {rows.length === 0 ? <p className="text-sm text-subtle">{t.empty}</p> : null}
       <ul className="space-y-3">
@@ -130,7 +130,7 @@ function Insufficient({ rows, locale, fit, t }: Props & { rows: ResultRow[] }) {
     <section aria-label={fit.insufficient}>
       <details className="space-y-3">
         <summary className="cursor-pointer text-lg font-semibold">
-          {t.insufficientTitle}（{rows.length}）
+          {t.insufficientTitle}{t.count.replace('{n}', String(rows.length))}
         </summary>
         <ul className="mt-3 grid gap-3 md:grid-cols-3">
           {rows.slice(0, shown).map((row) => (
@@ -151,6 +151,9 @@ function Card({ row, locale, fit }: { row: ResultRow; locale: Locale; fit: Dicti
   const { program, inst, fit: result } = row
   // Show one reason together with its own source: the first reason if it has one, else the first sourced reason.
   const shown = result.reasons[0]?.source ? result.reasons[0] : (result.reasons.find((r) => r.source) ?? result.reasons[0])
+  // Converted scores always show the original score (convertedFrom* carries the raw levels / ACT).
+  const converted = result.approximate ? result.reasons.find((r) => r.key === 'convertedFromGsat' || r.key === 'convertedFromAct') : undefined
+  const cardReasons = shown && converted && converted !== shown ? [shown, converted] : shown ? [shown] : []
   const programName =
     program.code === 'all' && inst.country === 'US'
       ? displayName(locale, inst.nameZh, inst.nameEn)
@@ -173,7 +176,7 @@ function Card({ row, locale, fit }: { row: ResultRow; locale: Locale; fit: Dicti
         </span>
         {result.approximate && <span className="text-xs text-subtle">{fit.approximate}</span>}
       </p>
-      {shown && <FitReasons reasons={[shown]} labels={fit} locale={locale} />}
+      {shown && <FitReasons reasons={cardReasons} labels={fit} locale={locale} />}
     </li>
   )
 }

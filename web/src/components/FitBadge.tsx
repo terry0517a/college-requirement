@@ -6,6 +6,7 @@ import type { Dictionary } from '@/i18n/dictionaries'
 import { computeFit } from '@/lib/fit/compute'
 import type { Tier } from '@/lib/fit/types'
 import { useFitData, useProfile } from '@/lib/fit/use-fit'
+import { listSep } from '@/lib/format'
 import FitReasons from './FitReasons'
 import SourceNote from './SourceNote'
 
@@ -40,6 +41,8 @@ export default function FitBadge({
   }, [profile, data, programId])
   if (!result) return null
   const withSource = detail ? undefined : result.reasons.find((r) => r.source)
+  const rawYear = withSource?.params.year ?? withSource?.params.years
+  const yearText = rawYear === undefined ? null : String(rawYear).split(',').join(listSep(locale))
   return (
     <div className="space-y-2">
       <p className="flex flex-wrap items-center gap-2">
@@ -50,7 +53,7 @@ export default function FitBadge({
       </p>
       {withSource?.source && (
         <div className="space-y-0.5">
-          {withSource.params.year !== undefined && <p className="text-xs text-subtle">{String(withSource.params.year)}</p>}
+          {yearText && <p className="text-xs text-subtle">{labels.dataYear.replace('{year}', yearText)}</p>}
           <SourceNote
             name={withSource.source.name}
             url={withSource.source.url}

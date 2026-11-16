@@ -7,6 +7,9 @@ import { computeFit, modifiers, summarize, TIER_ORDER } from '@/lib/fit/compute'
 import { useFitData, useProfile } from '@/lib/fit/use-fit'
 import FitReasons from './FitReasons'
 
+// 資料不足 is deliberately not counted: the summary only shows reach/match/safety.
+const SUMMARY_TIERS = TIER_ORDER.filter((t) => t !== 'insufficient')
+
 /** Tier counts for a school's programs matching the profile's fields, e.g. "衝刺 2・適中 1". */
 export default function FitSummary({
   instId,
@@ -31,7 +34,7 @@ export default function FitSummary({
     })
     if (programs.length === 0) return null
     const counts = summarize(programs.map((p) => computeFit(profile, p, inst)))
-    const parts = TIER_ORDER.filter((t) => counts[t] > 0).map((t) => `${labels[t]} ${counts[t]}`)
+    const parts = SUMMARY_TIERS.filter((t) => counts[t] > 0).map((t) => `${labels[t]} ${counts[t]}`)
     return parts.length ? parts.join(labels.summarySep) : null
   }, [profile, data, instId, country, labels])
   if (!text) return null

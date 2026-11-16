@@ -24,7 +24,7 @@ const prog = (id: number, tw: FitProgram['tw'], code: string | null = null): Fit
 })
 const sieve101 = {
   year: 2026,
-  steps: [{ subjects: ['英文', '自然'], min: 26 }, { subjects: ['數學A'], min: 15 }],
+  steps: [{ label: '第一步', subjects: ['英文', '自然'], min: 26 }, { label: '第二步', subjects: ['數學A'], min: 15 }],
   source: prov,
 }
 const thr = (year: number, values: Record<string, string>) => ({ year, values, source: prov })
@@ -33,7 +33,7 @@ const p103 = prog(103, { sieve: null, thresholds: thr(2026, { 國文: '均標', 
 const p1001 = { ...prog(1001, null, 'all'), instId: 2 }
 const withSieve = (steps: [string, number | null][]): FitProgram =>
   prog(102, {
-    sieve: { year: 2026, steps: steps.map(([s, min]) => ({ subjects: s.split('+'), min })), source: prov },
+    sieve: { year: 2026, steps: steps.map(([s, min], i) => ({ label: `步驟${i + 1}`, subjects: s ? s.split('+') : [], min })), source: prov },
     thresholds: thr(2026, { 英文: '頂標', 數學A: '頂標', 自然: '頂標' }),
   })
 const withThresholdYear = (year: number) => prog(104, { sieve: sieve101, thresholds: thr(year, { 英文: '頂標' }) })
@@ -79,11 +79,22 @@ describe('Taiwan programs', () => {
     const unknown = computeFit(tw({ 英文: 15, 自然: 15, 數學A: 15 }), withSieve([['物理', 10]]), ntu)
     expect(unknown).toMatchObject({ tier: 'insufficient', reasons: [{ key: 'unknownSubject', params: { subject: '物理' } }] })
   })
+  test('step with unidentifiable (empty) subjects is insufficient and names the step', () => {
+    const r = computeFit(tw({ 英文: 15, 自然: 15, 數學A: 15 }), withSieve([['英文+自然', 20], ['', 12]]), ntu)
+    expect(r).toMatchObject({ tier: 'insufficient', reasons: [{ key: 'unknownSubject', params: { subject: '步驟2' } }] })
+    // a step with no min is still skipped even when its subjects are empty
+    expect(computeFit(tw({ 英文: 15, 自然: 15, 數學A: 15 }), withSieve([['', null], ['英文+自然', 20]]), ntu).tier).toBe('safety')
+  })
+  test('threshold-originated reasons carry the data year', () => {
+    const r = computeFit(tw({ 英文: 12, 自然: 15 }), p101, ntu)
+    expect(r.reasons[0]).toMatchObject({ key: 'belowThreshold', params: { year: 2026 } })
+    expect(computeFit(tw({ 英文: 15, 自然: 15 }), p101, ntu).reasons[0]).toMatchObject({ key: 'missingSubject', params: { subject: '數學A', year: 2026 } })
+  })
   test('listening threshold: missing is insufficient, lower level fails', () => {
     const p = prog(105, { sieve: sieve101, thresholds: thr(2026, { 英聽: 'B' }) })
     const g = { 英文: 15, 自然: 15, 數學A: 15 }
     expect(computeFit(tw(g), p, ntu).reasons[0]).toMatchObject({ key: 'missingSubject', params: { subject: '英聽' } })
-    expect(computeFit(tw(g, 'C'), p, ntu).reasons[0]).toMatchObject({ key: 'belowThreshold', params: { subject: '英聽' } })
+    expect(computeFit(tw(g, 'C'), p, ntu).reasons[0]).toMatchObject({ key: 'belowListening', params: { subject: '英聽', label: 'B', score: 'C' } })
     expect(computeFit(tw(g, 'A'), p, ntu).tier).toBe('match')
   })
   test('US-system student on a TW program needs GSAT', () => {
@@ -108,16 +119,20 @@ describe('US programs', () => {
     expect(t(800, 800).tier).toBe('safety')
     expect(t(700, 700).tier).toBe('reach')
   })
+  test('SAT range in reasons is rounded to the nearest 10', () => {
+    const r = computeFit(usProfile({ sat: { rw: 750, math: 800 } }), p1001, stanford)
+    expect(r.reasons[0]).toMatchObject({ key: 'satVsRange', params: { p25: 1500, p75: 1570, years: '2022,2023,2024' } })
+  })
   test('ACT converts and is approximate', () => {
     const r = computeFit(usProfile({ act: 35 }), p1001, stanford)
     expect(r.approximate).toBe(true)
-    expect(r.reasons).toContainEqual(expect.objectContaining({ key: 'convertedFromAct' }))
+    expect(r.reasons).toContainEqual(expect.objectContaining({ key: 'convertedFromAct', params: expect.objectContaining({ act: 35 }) }))
   })
   test('GSAT converts (>=3 subjects) and is approximate', () => {
     const r = computeFit(tw({ 國文: 15, 英文: 15, 數學A: 15 }), p1001, stanford)
     expect(r.approximate).toBe(true)
     expect(r.tier).not.toBe('insufficient')
-    expect(r.reasons).toContainEqual(expect.objectContaining({ key: 'convertedFromGsat' }))
+    expect(r.reasons).toContainEqual(expect.objectContaining({ key: 'convertedFromGsat', params: expect.objectContaining({ gsat: '國文 15, 英文 15, 數學A 15' }) }))
     expect(computeFit(tw({ 國文: 15, 英文: 15 }), p1001, stanford)).toMatchObject({
       tier: 'insufficient', reasons: [{ key: 'tooFewSubjects' }],
     })
