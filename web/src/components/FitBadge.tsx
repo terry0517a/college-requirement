@@ -7,6 +7,7 @@ import { computeFit } from '@/lib/fit/compute'
 import type { Tier } from '@/lib/fit/types'
 import { useFitData, useProfile } from '@/lib/fit/use-fit'
 import FitReasons from './FitReasons'
+import SourceNote from './SourceNote'
 
 const TIER_STYLE: Record<Tier, string> = {
   reach: 'border-red-600 text-red-700 dark:text-red-400',
@@ -38,6 +39,7 @@ export default function FitBadge({
     return program && inst ? computeFit(profile, program, inst) : null
   }, [profile, data, programId])
   if (!result) return null
+  const withSource = detail ? undefined : result.reasons.find((r) => r.source)
   return (
     <div className="space-y-2">
       <p className="flex flex-wrap items-center gap-2">
@@ -46,6 +48,18 @@ export default function FitBadge({
         </span>
         {result.approximate && <span className="text-xs text-subtle">{labels.approximate}</span>}
       </p>
+      {withSource?.source && (
+        <div className="space-y-0.5">
+          {withSource.params.year !== undefined && <p className="text-xs text-subtle">{String(withSource.params.year)}</p>}
+          <SourceNote
+            name={withSource.source.name}
+            url={withSource.source.url}
+            fetchedAt={withSource.source.fetchedAt}
+            locale={locale}
+            labels={{ source: labels.source, fetched: labels.fetched }}
+          />
+        </div>
+      )}
       {detail && (
         <div className="space-y-1">
           <h2 className="text-sm font-medium">{labels.yourFit}</h2>

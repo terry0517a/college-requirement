@@ -65,3 +65,12 @@ test('renders nothing when the fetch fails', async () => {
   await new Promise((r) => setTimeout(r, 20))
   expect(container.innerHTML).toBe('')
 })
+
+test('non-detail badge shows the source and year of the data used', async () => {
+  window.localStorage.setItem('profile:v1', JSON.stringify(profile))
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(data))))
+  const { container } = await mount()
+  await waitFor(() => expect(container.querySelector('[data-tier="match"]')).not.toBeNull())
+  expect(container.textContent).toContain('大學甄選入學委員會')
+  expect(container.textContent).toContain('2026')
+})
