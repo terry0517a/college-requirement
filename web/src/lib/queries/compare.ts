@@ -80,7 +80,7 @@ async function getCompareItem(id: number): Promise<CompareItem | null> {
   const provs: Prov[] = [{ ...d.program.source, fetchedAt: d.program.fetchedAt }]
 
   if (d.institution.country === 'US') {
-    const y = d.us?.years[0]
+    const y = d.us?.years.find((x) => x.sat?.total || x.act?.composite)
     if (y) requirementSummary = { kind: 'us_sat', year: y.year, satTotal: y.sat?.total ?? null, act: y.act?.composite ?? null }
     if (d.us && d.us.years.length) {
       admission = { kind: 'us_rate', series: d.us.years.map((x) => ({ year: x.year, rate: x.admissionRate })) }

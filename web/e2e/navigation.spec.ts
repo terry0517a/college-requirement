@@ -31,3 +31,32 @@ test('no horizontal page scroll on home and school pages', async ({ page }) => {
     expect(overflow, path).toBeLessThanOrEqual(0)
   }
 })
+
+test('no horizontal page scroll on profile, results and compare with a saved profile', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'profile:v1',
+      JSON.stringify({
+        version: 1,
+        grades: { system: 'tw_gsat', gsat: { 國文: 15, 英文: 15, 數學A: 15, 自然: 15 }, listening: null },
+        fields: ['cs'],
+        budget: { amount: 1000000, currency: 'TWD' },
+        residence: { country: 'TW', usState: null },
+        projects: [],
+        experiences: [],
+        updatedAt: '2026-11-16T00:00:00.000Z',
+      }),
+    )
+  })
+  for (const path of ['/zh/profile', '/zh/results', '/zh/results?region=us', '/zh/compare?ids=101,1002']) {
+    await page.goto(path)
+    if (path.includes('results') || path.includes('compare')) {
+      await expect(page.locator('[data-tier]').first()).toBeVisible()
+    } else {
+      await expect(page.getByRole('button', { name: '儲存並看結果' })).toBeVisible()
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(overflow, path).toBeLessThanOrEqual(0)
+  }
+})

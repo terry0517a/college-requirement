@@ -4,6 +4,7 @@ import { hasLocale } from '@/i18n/config'
 import { getDictionary } from '@/i18n/dictionaries'
 import { getSources } from '@/lib/data'
 import { safeHttpUrl } from '@/lib/url'
+import { CONVERSION_SOURCES } from '@/lib/fit/convert'
 
 export async function generateMetadata({ params }: PageProps<'/[locale]/about'>): Promise<Metadata> {
   const { locale } = await params
@@ -72,6 +73,34 @@ export default async function AboutPage({ params }: PageProps<'/[locale]/about'>
               {when}
             </li>
           ))}
+        </ul>
+      </section>
+      <section className="space-y-3">
+        <h2 className={h2}>{t.fitTitle}</h2>
+        <p>{t.fitTaiwan}</p>
+        <p>{t.fitUs}</p>
+        <p>{t.fitConvert}</p>
+        <h3 className="font-semibold">{t.fitSourcesTitle}</h3>
+        <ul className="space-y-2">
+          {CONVERSION_SOURCES.map((s) => {
+            const href = safeHttpUrl(s.url)
+            return (
+              <li key={s.url} className="break-words">
+                {href ? (
+                  <a href={href} target="_blank" rel="noopener noreferrer" className="text-brand underline">
+                    {s.name}
+                  </a>
+                ) : (
+                  s.name
+                )}
+                <span className="block text-sm text-subtle">
+                  {t.fitRetrieved}
+                  {sep}
+                  {s.retrievedAt}
+                </span>
+              </li>
+            )
+          })}
         </ul>
       </section>
       <section className="space-y-2">

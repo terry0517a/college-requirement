@@ -5,6 +5,7 @@ import type { ExploreParams } from './explore-params'
 import { searchInstitutions } from './queries/explore'
 import { listFields, listSources } from './queries/meta'
 import { getCompareItems } from './queries/compare'
+import { getFitData } from './queries/fit-data'
 import { getProgram, listProgramIdsForPrerender as listProgramIds } from './queries/program'
 import { getSchool, listSchoolIdsForPrerender as listIds } from './queries/school'
 
@@ -78,4 +79,11 @@ export async function getCompareItemsCached(idsCsv: string) {
   cacheTag('institutions')
   const ids = idsCsv ? idsCsv.split(',').map(Number) : []
   return getCompareItems(ids)
+}
+
+export async function getFitDataCached(country: 'TW' | 'US') {
+  'use cache'
+  cacheLife('days')
+  cacheTag('fit-data')
+  return getFitData(country)
 }

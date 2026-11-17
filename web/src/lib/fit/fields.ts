@@ -1,0 +1,22 @@
+// Interest field -> OpenAlex field names (school research strengths).
+export const FIELD_TO_OPENALEX: Record<string, string[]> = {
+  cs: ['Computer Science'],
+  engineering: ['Engineering', 'Materials Science', 'Chemical Engineering', 'Energy'],
+  math: ['Mathematics', 'Decision Sciences'],
+  physical_science: ['Physics and Astronomy', 'Chemistry', 'Earth and Planetary Sciences'],
+  life_science: ['Biochemistry, Genetics and Molecular Biology', 'Immunology and Microbiology', 'Neuroscience'],
+  agriculture: ['Agricultural and Biological Sciences', 'Environmental Science', 'Veterinary'],
+  architecture: ['Engineering', 'Arts and Humanities'],
+  business: ['Business, Management and Accounting', 'Economics, Econometrics and Finance'],
+  social_science: ['Social Sciences', 'Economics, Econometrics and Finance'],
+  public_affairs: ['Social Sciences'],
+  law: ['Social Sciences'],
+  health: ['Medicine', 'Nursing', 'Health Professions', 'Dentistry', 'Pharmacology, Toxicology and Pharmaceutics'],
+  psychology: ['Psychology'],
+  education: ['Social Sciences'],
+  humanities: ['Arts and Humanities'],
+  arts: ['Arts and Humanities'],
+  communication: ['Social Sciences', 'Arts and Humanities'],
+  interdisciplinary: [],
+  applied: ['Engineering'],
+}

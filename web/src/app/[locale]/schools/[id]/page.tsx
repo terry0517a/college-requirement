@@ -11,6 +11,7 @@ import { parseId } from '@/lib/ids'
 import type { SchoolDetail } from '@/lib/queries/school'
 import CompareButton from '@/components/CompareButton'
 import FavoriteButton from '@/components/FavoriteButton'
+import FitSummary, { FitBudgetNote } from '@/components/FitSummary'
 import NoData from '@/components/NoData'
 import SchoolToc from '@/components/SchoolToc'
 import UsAdmissionTable from '@/components/UsAdmissionTable'
@@ -85,6 +86,7 @@ function SchoolView({ school, locale, dict }: { school: SchoolDetail; locale: Lo
         <section id="summary" className="scroll-mt-16 space-y-3">
           <h1 className="text-2xl font-bold break-words">{name}</h1>
           {other && <p className="text-subtle break-words">{other}</p>}
+          <FitSummary instId={i.id} country={i.country} labels={dict.fit} />
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] [&_dd]:[overflow-wrap:anywhere] gap-x-3 gap-y-1 text-sm">
             <dt className="text-subtle">{t.country}</dt>
             <dd>{i.country === 'TW' ? dict.explore.countryTW : dict.explore.countryUS}</dd>
@@ -222,6 +224,7 @@ function SchoolView({ school, locale, dict }: { school: SchoolDetail; locale: Lo
                 </table>
               </div>
               <p className="text-xs text-subtle">{t.costNote}</p>
+              <FitBudgetNote instId={i.id} country={i.country} labels={dict.fit} locale={locale} />
               {school.costSources.map((x) => (
                 <SourceNote key={`${x.name}-${x.url}`} name={x.name} url={x.url} fetchedAt={x.fetchedAt} locale={locale} labels={labels} />
               ))}
