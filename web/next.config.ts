@@ -20,6 +20,15 @@ const nextConfig: NextConfig = {
     return [{ source: '/:path*', headers: securityHeaders }]
   },
   cacheComponents: true,
+  // false: with partial prefetching on, notFound() pages are sent with status 200 (soft 404).
+  partialPrefetching: false,
+  experimental: {
+    // The database is remote (Supabase, Seoul). Building every page at once opened
+    // dozens of connections; some were reset and pages hit the "use cache" timeout.
+    // Fewer pages in flight per worker, and a retry for the odd dropped connection.
+    staticGenerationMaxConcurrency: 2,
+    staticGenerationRetryCount: 3,
+  },
   turbopack: {
     rules: {
       "*.css": {

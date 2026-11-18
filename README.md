@@ -42,6 +42,15 @@ npm run lint && npm run typecheck
 DATABASE_URL=postgresql://localhost/collegedata_dev npm run dev   # http://localhost:3000
 ```
 
+端對端測試要用測試資料庫建置並啟動網站。一定要明確設定 `DATABASE_URL`，否則會讀到 `.env.local`（可能指向正式資料庫），測試會因資料不同而失敗：
+
+```bash
+cd web
+npm run test:db-setup
+export DATABASE_URL=postgresql://localhost/collegedata_web_test
+npm run build && npm run test:e2e   # 3000 埠被占用時加 E2E_PORT=3107
+```
+
 `DATABASE_URL` 只在伺服器端讀取。部署到 Vercel 的設定見[部署說明](docs/deploy.md#網站vercel)。
 
 ## 文件

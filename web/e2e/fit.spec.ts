@@ -1,5 +1,17 @@
 import { test, expect, type Page } from '@playwright/test'
 
+// Wait until scripts have run and the main thread is idle, so hydration (and its
+// errors) has happened. Not 'networkidle': Next's background prefetches can stay
+// pending in Chrome for 30s+ and say nothing about this page's hydration.
+async function settled(page: Page) {
+  await page.waitForLoadState('load')
+  for (let i = 0; i < 2; i++) {
+    await page.evaluate(
+      () => new Promise<void>((r) => requestIdleCallback(() => r(), { timeout: 2000 })),
+    )
+  }
+}
+
 async function saveProfile(page: Page) {
   await page.goto('/zh/profile')
   await page.getByLabel('英文').selectOption('15')
@@ -13,7 +25,7 @@ async function saveProfile(page: Page) {
 test('no profile: no fit badge, results asks to fill profile', async ({ page }) => {
   await page.goto('/zh/programs/101')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await page.waitForLoadState('networkidle')
+  await settled(page)
   await expect(page.locator('[data-tier]')).toHaveCount(0)
   await page.goto('/zh/results')
   await expect(page.getByRole('link', { name: '填寫個人檔案' })).toBeVisible()
@@ -56,7 +68,6 @@ test('hydration matcher catches both dev and minified messages', () => {
 })
 
 test('no hydration errors with and without a profile', async ({ page }) => {
-  test.setTimeout(90_000) // many page loads in one test
   const errors: string[] = []
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
@@ -65,23 +76,23 @@ test('no hydration errors with and without a profile', async ({ page }) => {
   // No profile.
   await page.goto('/zh/profile')
   await expect(page.getByRole('button', { name: '儲存並看結果' })).toBeVisible()
-  await page.waitForLoadState('networkidle')
+  await settled(page)
   await page.goto('/zh/results')
   await expect(page.getByRole('link', { name: '填寫個人檔案' })).toBeVisible()
-  await page.waitForLoadState('networkidle')
+  await settled(page)
   // With a profile.
   await saveProfile(page)
   await expect(page.getByRole('region', { name: '適中' })).toBeVisible()
-  await page.waitForLoadState('networkidle')
+  await settled(page)
   await page.goto('/zh/programs/101')
   await expect(page.locator('[data-tier]').first()).toBeVisible()
-  await page.waitForLoadState('networkidle')
+  await settled(page)
   await page.goto('/zh/compare?ids=101,1002')
   await expect(page.locator('[data-tier]').first()).toBeVisible()
-  await page.waitForLoadState('networkidle')
+  await settled(page)
   await page.goto('/zh/results')
   await expect(page.getByRole('region', { name: '適中' })).toBeVisible()
-  await page.waitForLoadState('networkidle')
+  await settled(page)
   expect(errors.filter((e) => HYDRATION.test(e))).toEqual([])
 })
 
