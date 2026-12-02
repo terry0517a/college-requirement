@@ -79,7 +79,7 @@
    - `ADMIN_PASSWORD`：後台登入密碼，自己想一個 `<自訂強密碼>`（建議與資料庫密碼不同）。
    - `APP_SECRET`：步驟 3 的結果。
 
-   三個變數都只勾選伺服器端使用，不要加 `NEXT_PUBLIC_` 開頭。存檔後到 Deployments 頁，對最新一筆按 Redeploy。
+   每個變數的 Environments 勾選 Production 即可，不要勾 Preview／Development（否則預覽部署的瀏覽會寫進正式統計）；變數名稱不要加 `NEXT_PUBLIC_`。存檔後到 Deployments 頁，對最新一筆按 Redeploy。
 
 5. **確認。** 開啟 `https://<你的網址>/admin`，用 `ADMIN_PASSWORD` 登入，能看到後台即設定完成。連續輸錯 5 次會鎖定 15 分鐘，屬正常保護。
 

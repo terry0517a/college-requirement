@@ -135,5 +135,5 @@ export function usageCsv(s: UsageStats): string {
     row('country', 'visitors'),
     ...s.countries.map((c) => row(c.country, c.visitors)),
   ]
-  return '﻿' + lines.join('\n') + '\n'
+  return '\uFEFF' + lines.join('\n') + '\n'
 }

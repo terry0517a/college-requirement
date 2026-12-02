@@ -113,6 +113,15 @@ test('empty database: since is null and every number is 0', async () => {
   expect(s.visitorRows).toBe(0)
 })
 
+test('01:00 in Taipei is already the next day and month', async () => {
+  // 2026-11-30T17:00Z is 2026-12-01 01:00 in Taipei (still 11/30 in UTC).
+  const s = await getUsageStats(sql, new Date('2026-11-30T17:00:00Z'))
+  expect(s.today).toEqual({ visitors: 2, views: 5 })
+  expect(s.yesterday).toEqual({ visitors: 2, views: 6 })
+  expect(s.daily.at(-1)?.day).toBe('2026-12-01')
+  expect(s.monthly.at(-1)).toEqual({ month: '2026-12', visitors: 2, views: 5 })
+})
+
 test('csv starts with a BOM and has the four sections', () => {
   const s = {
     since: '2026-11-29',
@@ -122,7 +131,7 @@ test('csv starts with a BOM and has the four sections', () => {
     countries: [{ country: 'TW', visitors: 2 }, { country: null, visitors: 1 }],
   } as UsageStats
   const csv = usageCsv(s)
-  expect(csv.startsWith('﻿')).toBe(true)
+  expect(csv.startsWith('\uFEFF')).toBe(true)
   const lines = csv.slice(1).split('\n')
   for (const h of ['summary', 'daily', 'monthly', 'countries']) expect(lines).toContain(h)
   expect(lines).toContain('day,visitors,views')

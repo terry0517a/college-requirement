@@ -5,10 +5,15 @@ const PASSWORD = process.env.ADMIN_PASSWORD ?? 'test-admin-password'
 
 // Failed logins are counted per source in the shared database (lockout at 5 per 15
 // minutes). This spec makes exactly one wrong attempt per run, and clears old
-// login_fail rows first so repeated local runs cannot lock each other out.
+// login_fail rows first so repeated local runs cannot lock each other out. It only
+// does that on a *_test database.
 test.beforeAll(async () => {
   const url = process.env.DATABASE_WRITE_URL ?? process.env.DATABASE_URL
   if (!url) return
+  const dbName = new URL(url).pathname.slice(1)
+  if (!dbName.endsWith('_test')) {
+    throw new Error(`refusing to delete login_fail rows: database "${dbName}" does not end with _test`)
+  }
   const sql = postgres(url, { max: 1 })
   try {
     await sql`delete from rate_limit_event where purpose = 'login_fail'`
@@ -44,7 +49,7 @@ test('export requires login; logged in, usage page, CSV and summary work', async
   expect(res.headers()['content-type']).toContain('text/csv')
   expect(res.headers()['content-disposition']).toMatch(/attachment; filename="usage-\d{4}-\d{2}-\d{2}\.csv"/)
   const body = await res.text()
-  expect(body.startsWith('﻿')).toBe(true)
+  expect(body.startsWith('\uFEFF')).toBe(true)
   expect(body).toContain('daily')
   await page.goto('/admin/usage/summary')
   await expect(page.getByText('累計造訪人次', { exact: true })).toBeVisible()
