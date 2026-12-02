@@ -1,0 +1,67 @@
+import { getWriteSql } from '@/db/write-client'
+import { recordVisit } from './record'
+import { rollupUsage } from './rollup'
+
+const sql = getWriteSql()!
+const S = process.env.APP_SECRET!
+const rows = async (q: TemplateStringsArray, ...a: never[]) => [...(await sql(q, ...a))]
+const one = async (q: TemplateStringsArray, ...a: never[]) => ({ ...(await rows(q, ...a))[0] })
+const A = { ip: '1.1.1.1', ua: 'UA-A', country: 'TW', secret: S }
+const B = { ip: '2.2.2.2', ua: 'UA-B', country: 'US', secret: S }
+const at = (s: string) => new Date(s)
+
+async function clean() {
+  for (const t of ['visit_day', 'visit_month', 'visitor_seen', 'usage_daily', 'usage_monthly']) {
+    await sql.unsafe(`delete from ${t}`)
+  }
+}
+async function seed() {
+  const d1 = at('2026-12-01T02:00:00Z')
+  await recordVisit(sql, { ...A, pageType: 'home', now: d1 })
+  await recordVisit(sql, { ...A, pageType: 'home', now: d1 })
+  await recordVisit(sql, { ...A, pageType: 'school', now: d1 })
+  await recordVisit(sql, { ...B, pageType: 'home', now: d1 })
+  await recordVisit(sql, { ...A, pageType: 'home', now: at('2026-12-02T02:00:00Z') })
+}
+beforeEach(async () => {
+  await clean()
+  await seed()
+})
+afterAll(async () => {
+  await clean()
+  await sql.end()
+})
+
+const daily = () =>
+  rows`select page_type, visitors, views from usage_daily where day='2026-12-01' order by page_type`
+
+test('past days roll up into usage_daily with an all row; today stays', async () => {
+  await rollupUsage(sql, at('2026-12-02T03:00:00Z'))
+  expect(await daily()).toEqual([
+    { page_type: 'all', visitors: 2, views: 4 },
+    { page_type: 'home', visitors: 2, views: 3 },
+    { page_type: 'school', visitors: 1, views: 1 },
+  ])
+  expect(await one`select count(*)::int n from visit_day where day='2026-12-01'`).toEqual({ n: 0 })
+  expect(await one`select count(*)::int n from visit_day where day='2026-12-02'`).toEqual({ n: 1 })
+})
+
+test('running twice changes nothing', async () => {
+  await rollupUsage(sql, at('2026-12-02T03:00:00Z'))
+  const first = await daily()
+  await rollupUsage(sql, at('2026-12-02T03:00:00Z'))
+  expect(await daily()).toEqual(first)
+  expect(await one`select count(*)::int n from usage_daily`).toEqual({ n: 3 })
+})
+
+test('concurrent runs do not conflict', async () => {
+  await Promise.all([1, 2, 3].map(() => rollupUsage(sql, at('2026-12-02T03:00:00Z'))))
+  expect(await one`select count(*)::int n from usage_daily`).toEqual({ n: 3 })
+})
+
+test('past months roll up into usage_monthly; visitor_seen is never deleted', async () => {
+  await rollupUsage(sql, at('2027-01-02T03:00:00Z'))
+  expect(await rows`select month, visitors from usage_monthly`).toEqual([{ month: '2026-12', visitors: 2 }])
+  expect(await one`select count(*)::int n from visit_month`).toEqual({ n: 0 })
+  expect(await one`select count(*)::int n from visitor_seen`).toEqual({ n: 2 })
+})

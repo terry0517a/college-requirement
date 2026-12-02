@@ -11,6 +11,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // DB-backed test files share tables, so files run one after another.
+    fileParallelism: false,
     globals: true,
     exclude: [...configDefaults.exclude, 'e2e/**'],
     setupFiles: ['./tests/setup-db.ts'],

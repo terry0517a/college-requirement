@@ -6,6 +6,7 @@ import { getDictionary } from '@/i18n/dictionaries'
 import SiteHeader from '@/components/SiteHeader'
 import SiteFooter from '@/components/SiteFooter'
 import CompareTray from '@/components/CompareTray'
+import VisitBeacon from '@/components/VisitBeacon'
 import { SITE_URL } from '@/lib/site-url'
 import '../globals.css'
 
@@ -35,6 +36,9 @@ export default async function RootLayout({ children, params }: LayoutProps<'/[lo
         <SiteFooter dict={dict} />
         <Suspense fallback={null}>
           <CompareTray locale={locale} labels={dict.compare} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <VisitBeacon />
         </Suspense>
       </body>
     </html>
