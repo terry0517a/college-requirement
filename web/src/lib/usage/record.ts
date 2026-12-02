@@ -1,5 +1,6 @@
 import 'server-only'
 import type { ISql, Sql } from 'postgres'
+import { normalizeIpForLongTerm, normalizeUaForLongTerm } from '@/lib/server/client-info'
 import { rateLimitCount, rateLimitHit } from '@/lib/server/rate-limit'
 import { hmacHex } from '@/lib/server/secret'
 import { taipeiDay, taipeiMonth } from '@/lib/server/taipei-time'
@@ -17,8 +18,11 @@ export async function recordVisit(sql: Sql, v: Visit): Promise<void> {
   const day = taipeiDay(v.now)
   const month = taipeiMonth(v.now)
   const dayId = hmacHex(v.secret, ['day', day, v.ip, v.ua])
-  const monthId = hmacHex(v.secret, ['month', month, v.ip, v.ua])
-  const everId = hmacHex(v.secret, ['ever', v.ip, v.ua])
+  // Month and lifetime codes use the IPv6 /64 and a version-less user-agent (errs low).
+  const ip = normalizeIpForLongTerm(v.ip)
+  const ua = normalizeUaForLongTerm(v.ua)
+  const monthId = hmacHex(v.secret, ['month', month, ip, ua])
+  const everId = hmacHex(v.secret, ['ever', ip, ua])
 
   const write = (q: ISql) => q`
     with d as (

@@ -44,26 +44,28 @@ test('no raw ip or ua is stored anywhere', async () => {
 })
 
 const T = new Date('2026-12-01T02:00:00Z')
+// Distinct user-agents that stay distinct once version numbers are stripped.
+const ua = (i: number) => `UA-${String.fromCharCode(97 + (i % 26), 97 + Math.floor(i / 26))}`
 
 test('one source gets at most 30 new visitor codes a day; the rest leave no row anywhere', async () => {
-  for (let i = 0; i < 100; i++) await recordVisit(sql, { ...V, ua: `UA-${i}`, now: T })
+  for (let i = 0; i < 100; i++) await recordVisit(sql, { ...V, ua: ua(i), now: T })
   expect(await one`select count(distinct visitor)::int n from visit_day where day='2026-12-01'`).toEqual({ n: 30 })
   expect(await one`select count(*)::int n from visit_month`).toEqual({ n: 30 })
   expect(await one`select count(*)::int n from visitor_seen`).toEqual({ n: 30 })
   // The 31st and later browsers are not recorded even on a later visit the same day.
-  await recordVisit(sql, { ...V, ua: 'UA-99', now: T })
+  await recordVisit(sql, { ...V, ua: ua(99), now: T })
   expect(await one`select count(*)::int n from visitor_seen`).toEqual({ n: 30 })
 })
 
 test('visitors already seen today keep counting after the source reaches the cap', async () => {
-  for (let i = 0; i < 30; i++) await recordVisit(sql, { ...V, ua: `UA-${i}`, now: T })
-  await recordVisit(sql, { ...V, ua: 'UA-0', now: T })
+  for (let i = 0; i < 30; i++) await recordVisit(sql, { ...V, ua: ua(i), now: T })
+  await recordVisit(sql, { ...V, ua: ua(0), now: T })
   expect(await one`select views from visit_day where visitor = (
     select visitor from visit_day order by views desc limit 1)`).toEqual({ views: 2 })
 })
 
 test('the cap is per source and per Taipei day', async () => {
-  for (let i = 0; i < 31; i++) await recordVisit(sql, { ...V, ua: `UA-${i}`, now: T })
+  for (let i = 0; i < 31; i++) await recordVisit(sql, { ...V, ua: ua(i), now: T })
   await recordVisit(sql, { ...V, ip: '5.6.7.8', ua: 'UA-new', now: T })
   await recordVisit(sql, { ...V, ua: 'UA-next-day', now: new Date('2026-12-01T16:00:00Z') })
   expect(await one`select count(distinct visitor)::int n from visit_day where day='2026-12-01'`).toEqual({ n: 31 })
@@ -73,4 +75,40 @@ test('the cap is per source and per Taipei day', async () => {
 test('views stop at 500 per day, visitor and page type', async () => {
   for (let i = 0; i < 600; i++) await recordVisit(sql, { ...V, now: T })
   expect(await one`select views from visit_day`).toEqual({ views: 500 })
+})
+
+const CHROME = (v: string) => `Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/${v} Safari/537.36`
+const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:132.0) Gecko/20100101 Firefox/132.0'
+const codes = async () => ({
+  day: (await one`select count(distinct visitor)::int n from visit_day`).n,
+  month: (await one`select count(*)::int n from visit_month`).n,
+  ever: (await one`select count(*)::int n from visitor_seen`).n,
+})
+
+test('IPv6 in the same /64 shares month and lifetime codes; another /64 does not', async () => {
+  await recordVisit(sql, { ...V, ip: '2001:db8:1:2::aaaa', now: T })
+  await recordVisit(sql, { ...V, ip: '2001:db8:1:2::bbbb', now: T })
+  expect(await codes()).toEqual({ day: 2, month: 1, ever: 1 })
+  await recordVisit(sql, { ...V, ip: '2001:db8:1:3::aaaa', now: T })
+  expect(await codes()).toEqual({ day: 3, month: 2, ever: 2 })
+})
+
+test('a browser update keeps month and lifetime codes; the day code changes only with the UA', async () => {
+  await recordVisit(sql, { ...V, ua: CHROME('130.0.6723.58'), now: T })
+  await recordVisit(sql, { ...V, ua: CHROME('130.0.6723.58'), now: T })
+  expect(await codes()).toEqual({ day: 1, month: 1, ever: 1 })
+  await recordVisit(sql, { ...V, ua: CHROME('131.0.6778.86'), now: T })
+  expect(await codes()).toEqual({ day: 2, month: 1, ever: 1 })
+})
+
+test('a different browser on the same network is a different visitor', async () => {
+  await recordVisit(sql, { ...V, ua: CHROME('130'), now: T })
+  await recordVisit(sql, { ...V, ua: FIREFOX, now: T })
+  expect(await codes()).toEqual({ day: 2, month: 2, ever: 2 })
+})
+
+test('IPv4 is used as is', async () => {
+  await recordVisit(sql, { ...V, ip: '1.2.3.4', now: T })
+  await recordVisit(sql, { ...V, ip: '1.2.3.5', now: T })
+  expect(await codes()).toEqual({ day: 2, month: 2, ever: 2 })
 })

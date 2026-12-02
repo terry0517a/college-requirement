@@ -38,7 +38,7 @@ test('export requires login; logged in, usage page, CSV and summary work', async
   await page.goto('/admin/login')
   await page.getByLabel('管理密碼').fill(PASSWORD); await page.getByRole('button', { name: '登入' }).click()
   await expect(page).toHaveURL(/\/admin\/usage/)
-  await expect(page.getByText('累計不重複訪客', { exact: true })).toBeVisible()
+  await expect(page.getByText('累計不重複訪客（瀏覽器＋網路組合）', { exact: true })).toBeVisible()
   const res = await page.request.get('/admin/usage/export')
   expect(res.status()).toBe(200)
   expect(res.headers()['content-type']).toContain('text/csv')
