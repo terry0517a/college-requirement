@@ -1,6 +1,10 @@
 import pytest, psycopg
 from collegedata.sources import ensure_source
 
+USAGE_TABLES = ("rate_limit_event", "visit_day", "visit_month", "visitor_seen", "usage_daily", "usage_monthly")
+DATA_TABLES = ("source", "institution", "program", "admission_stat", "admission_requirement",
+               "cost", "strength", "field", "institution_stat", "fetch_log", "cac_fetch")
+
 def test_all_tables_exist(db):
     names = {r[0] for r in db.execute(
         "select table_name from information_schema.tables where table_schema='public'")}
@@ -26,7 +30,7 @@ def test_anon_read_policies(db):
     for r in db.execute("select tablename, policyname, cmd, roles from pg_policies where schemaname='public'"):
         pol.setdefault(r[0], set()).add((r[1], r[2], tuple(r[3])))
     assert "fetch_log" not in pol
-    for t in _public_tables(db) - {"fetch_log", "cac_fetch"}:
+    for t in _public_tables(db) - {"fetch_log", "cac_fetch", *USAGE_TABLES}:
         assert pol.get(t) == {
             (f"{t}_anon_read", "SELECT", ("anon",)),
             (f"{t}_web_reader_read", "SELECT", ("web_reader",)),
@@ -127,3 +131,33 @@ def test_every_public_table_has_rls(db):
         " where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity"
     ).fetchall()
     assert rows == []
+
+
+def test_web_writer_can_write_usage_tables(db):
+    db.execute("set local role web_writer")
+    db.execute("insert into visit_day(day, visitor, page_type, views) values ('2026-12-01', repeat('a',64), 'home', 1)")
+    db.execute("insert into rate_limit_event(purpose, key) values ('login_fail', repeat('b',64))")
+    for t in USAGE_TABLES:
+        db.execute(f"select count(*) from {t}")
+        db.execute(f"delete from {t}")
+
+@pytest.mark.parametrize("table", DATA_TABLES)
+def test_web_writer_cannot_write_data_tables(db, table):
+    db.execute("set local role web_writer")
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        db.execute(f"delete from {table}")
+
+@pytest.mark.parametrize("table", USAGE_TABLES)
+def test_web_reader_cannot_read_usage_tables(db, table):
+    db.execute("set local role web_reader")
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        db.execute(f"select count(*) from {table}")
+
+def test_web_writer_is_not_privileged(db):
+    row = db.execute("select rolsuper, rolbypassrls, rolcanlogin from pg_roles where rolname='web_writer'").fetchone()
+    assert row == (False, False, False)
+
+def test_usage_tables_only_have_writer_policy(db):
+    for t in USAGE_TABLES:
+        rows = db.execute("select policyname, cmd, roles from pg_policies where tablename=%s", (t,)).fetchall()
+        assert rows == [(f"{t}_web_writer_all", "ALL", ["web_writer"])], t
