@@ -15,6 +15,12 @@ export default defineConfig({
     command: `npm run start -- -p ${port}`,
     port,
     reuseExistingServer: !process.env.CI,
+    // Test-only placeholders (same as tests/setup-db.ts); override from the environment.
+    env: {
+      DATABASE_WRITE_URL: process.env.DATABASE_WRITE_URL ?? process.env.DATABASE_URL ?? '',
+      APP_SECRET: process.env.APP_SECRET ?? 'test-secret-0123456789abcdef',
+      ADMIN_PASSWORD: process.env.ADMIN_PASSWORD ?? 'test-admin-password',
+    },
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },

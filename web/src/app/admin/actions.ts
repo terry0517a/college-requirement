@@ -1,0 +1,51 @@
+'use server'
+
+import { cookies, headers } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { getWriteSql } from '@/db/write-client'
+import { checkPassword } from '@/lib/admin/password'
+import { requireAdmin } from '@/lib/admin/guard'
+import { SESSION_COOKIE, SESSION_HOURS, createSessionToken } from '@/lib/admin/session'
+import { clientInfo } from '@/lib/server/client-info'
+import { rateLimitCount, rateLimitHit } from '@/lib/server/rate-limit'
+import { getAppSecret, hmacHex } from '@/lib/server/secret'
+import { taipeiDay } from '@/lib/server/taipei-time'
+
+type LoginState = { error: string | null }
+
+const MAX_FAILS = 5
+const WINDOW_MS = 15 * 60 * 1000
+
+export async function loginAction(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  const secret = getAppSecret()
+  const sql = getWriteSql()
+  if (!secret || !sql || !process.env.ADMIN_PASSWORD) return { error: '後台尚未設定' }
+
+  const now = new Date()
+  const { ip } = clientInfo(await headers())
+  const key = hmacHex(secret, ['login', taipeiDay(now), ip ?? 'unknown'])
+
+  const fails = await rateLimitCount(sql, 'login_fail', key, new Date(now.getTime() - WINDOW_MS))
+  if (fails >= MAX_FAILS) return { error: '嘗試次數過多，請 15 分鐘後再試' }
+
+  const password = formData.get('password')
+  if (typeof password !== 'string' || !checkPassword(password)) {
+    await rateLimitHit(sql, 'login_fail', key, now)
+    return { error: '密碼錯誤' }
+  }
+
+  ;(await cookies()).set(SESSION_COOKIE, createSessionToken(secret, now), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    path: '/admin',
+    maxAge: SESSION_HOURS * 60 * 60,
+  })
+  redirect('/admin/usage')
+}
+
+export async function logoutAction(): Promise<void> {
+  await requireAdmin()
+  ;(await cookies()).delete({ name: SESSION_COOKIE, path: '/admin' })
+  redirect('/admin/login')
+}
