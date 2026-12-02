@@ -51,6 +51,8 @@ export DATABASE_URL=postgresql://localhost/collegedata_web_test
 npm run build && npm run test:e2e   # 3000 埠被占用時加 E2E_PORT=3107
 ```
 
+使用統計與管理後台（`/admin`）另需三個**可選**的環境變數，本機開發可寫在 `web/.env.local`：`DATABASE_WRITE_URL`（`web_writer` 的連線字串）、`ADMIN_PASSWORD`（後台密碼，自訂）、`APP_SECRET`（隨機長字串，例如 `openssl rand -hex 32` 的結果）。任一未設定時，統計與後台停用（不計人數、後台拒絕登入），其餘頁面、建置與測試不受影響。
+
 `DATABASE_URL` 只在伺服器端讀取。部署到 Vercel 的設定見[部署說明](docs/deploy.md#網站vercel)。
 
 ## 文件

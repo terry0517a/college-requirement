@@ -26,7 +26,7 @@
 
 ## 網站（Vercel）
 
-網站與管線共用同一個 Supabase 資料庫，但網站只讀資料、不寫入。以下步驟由儲存庫擁有者做一次。
+網站與管線共用同一個 Supabase 資料庫。公開頁面只讀資料（使用 `web_reader`）；使用統計與管理後台則透過另一個權限很窄的身分 `web_writer` 寫入，它只能寫入統計與後台用的資料表，不能改動學校資料。以下步驟由儲存庫擁有者做一次。
 
 1. **Supabase：建立網站專用的讀取帳號。** 到 Supabase 專案，左側選單 SQL Editor → New query，貼上下面這行，把 `<自訂強密碼>` 換成自己想的強密碼（請記下來），按 Run：
 
@@ -38,7 +38,7 @@
 
    接著取得連線字串：到 Supabase 專案 → Settings → Database → Connection string，Method 選 **Transaction pooler**（port 6543）。使用者名稱格式為 `web_reader.<project-ref>`（`<project-ref>` 就是 Supabase 網址中的那一串英數字），把密碼換成上面設定的強密碼，得到的字串即為 `DATABASE_URL`。
 
-   若 pooler 拒絕這個自訂角色登入，可暫時改用 `postgres` 使用者的 Transaction pooler 連線字串，網站仍是只讀（程式不寫入），並在 GitHub Issue 記下原因，之後再修正。
+   若 pooler 拒絕這個自訂角色登入，可暫時改用 `postgres` 使用者的 Transaction pooler 連線字串，公開頁面仍是只讀（程式不寫入），並在 GitHub Issue 記下原因，之後再修正。
 
 2. **Vercel：匯入專案並設定環境變數。** 到 [vercel.com](https://vercel.com) 用 GitHub 帳號登入 → 首頁按 Add New → Project → 在 Import Git Repository 找到 `college-requirement`，按 Import → Root Directory 按 Edit，選 `web` → 展開 Environment Variables，新增兩個變數：
    - `DATABASE_URL`：步驟 1 得到的連線字串。
@@ -51,6 +51,49 @@
 4. **首次部署前，必須已完成管線的初始載入**（見本文件上方第一節的第 5 步）。網站在建置時會讀取資料庫，若資料庫還是空的，頁面會沒有內容。
 
 5. **每週資料更新後，網站最慢一天內反映。** 網站頁面有快取，管線寫入新資料後不會立即顯示；多數頁面數小時內更新，最慢一天內反映。
+
+## 寫入身分與後台
+
+使用統計與 `/admin` 管理後台需要寫入資料庫，因此要多設定一個寫入身分 `web_writer`。三個環境變數（`DATABASE_WRITE_URL`、`ADMIN_PASSWORD`、`APP_SECRET`）任一沒設定時：公開頁面照常瀏覽，但不計人數、也無法登入後台。以下步驟由儲存庫擁有者做一次。
+
+前置：先在正式資料庫套用 `supabase/migrations/0007_web_writer_usage.sql`（做法同本文件第一節第 3 步的 `supabase db push`），它會建立 `web_writer` 角色與統計用資料表。
+
+1. **Supabase：為 `web_writer` 設密碼並開啟登入。** 左側選單 SQL Editor → New query，貼上下面這行，把 `<自訂強密碼>` 換成自己想的強密碼（請記下來，不要與其他密碼相同），按 Run：
+
+   ```sql
+   alter role web_writer with login password '<自訂強密碼>';
+   ```
+
+2. **取得連線字串。** Supabase 專案 → Settings → Database → Connection string，Method 選 **Transaction pooler**（port 6543）。使用者名稱格式為 `web_writer.<project-ref>`（`<project-ref>` 就是 Supabase 網址中的那一串英數字），把密碼換成步驟 1 的強密碼，得到的字串即為 `DATABASE_WRITE_URL`。
+
+3. **產生 `APP_SECRET`。** 在終端機執行：
+
+   ```bash
+   openssl rand -hex 32
+   ```
+
+   印出的那串英數字就是 `APP_SECRET`，請另外存放在密碼管理員。**`APP_SECRET` 設定後不要更換**：它用來計算訪客代碼，換掉之後舊的代碼對不上，累計人數會重複計算。
+
+4. **Vercel：新增三個環境變數並重新部署。** Vercel 專案 → Settings → Environment Variables，新增：
+   - `DATABASE_WRITE_URL`：步驟 2 的連線字串。
+   - `ADMIN_PASSWORD`：後台登入密碼，自己想一個 `<自訂強密碼>`（建議與資料庫密碼不同）。
+   - `APP_SECRET`：步驟 3 的結果。
+
+   三個變數都只勾選伺服器端使用，不要加 `NEXT_PUBLIC_` 開頭。存檔後到 Deployments 頁，對最新一筆按 Redeploy。
+
+5. **確認。** 開啟 `https://<你的網址>/admin`，用 `ADMIN_PASSWORD` 登入，能看到後台即設定完成。連續輸錯 5 次會鎖定 15 分鐘，屬正常保護。
+
+**連線池拒絕 `web_writer` 時：** 若步驟 2 的連線字串無法登入，改用 Supabase 的直接連線（Direct connection，不經連線池）字串，使用者名稱仍是 `web_writer`，作為 `DATABASE_WRITE_URL`。若直接連線也不行，請停下來、不要往下做，並把狀況告訴維護者；**不得改用 `postgres` 身分寫入**，因為 `postgres` 會略過資料列層級權限（RLS），權限限制就失去作用。
+
+**關於來源辨識：** 訪客計數與登入鎖定是從 Vercel 設定的 `x-forwarded-for` 標頭辨識來源。若日後網站改放在別的主機，該主機必須自行覆寫這個標頭，否則來源可被偽造。
+
+### 上線前請擁有者確認
+
+以下三項需要由擁有者在正式環境手動確認，不可略過：
+
+1. 到 Vercel 專案 Settings → Environment Variables 查看 `DATABASE_URL`，使用者名稱是 `web_reader.` 開頭還是 `postgres.` 開頭。若是 `postgres.` 開頭，到 GitHub 開一個 Issue 記錄，並在案例投稿功能上線前改回 `web_reader`。
+2. 在正式資料庫套用 `0007_web_writer_usage.sql`，再依本節步驟 1–5 完成設定。
+3. 上線後開 `/admin/usage`，自己瀏覽幾個頁面後重新整理，確認「今天」的數字有增加，並記下畫面上的統計起始日。
 
 ## 排程
 
