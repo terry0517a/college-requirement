@@ -1,9 +1,12 @@
 import {
+  bigserial,
   char,
+  date,
   integer,
   jsonb,
   numeric,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -119,4 +122,55 @@ export const institutionStat = pgTable('institution_stat', {
   medianEarnings: num('median_earnings'),
   currency: char('currency', { length: 3 }),
   ...provenance,
+})
+
+// Website-written tables (migration 0007), accessed through the write connection.
+
+export const rateLimitEvent = pgTable('rate_limit_event', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  purpose: text('purpose').notNull(),
+  key: char('key', { length: 64 }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+})
+
+export const visitDay = pgTable(
+  'visit_day',
+  {
+    day: date('day', { mode: 'string' }).notNull(),
+    visitor: char('visitor', { length: 64 }).notNull(),
+    pageType: text('page_type').notNull(),
+    views: integer('views').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.visitor, t.pageType] })],
+)
+
+export const visitMonth = pgTable(
+  'visit_month',
+  {
+    month: char('month', { length: 7 }).notNull(),
+    visitor: char('visitor', { length: 64 }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.month, t.visitor] })],
+)
+
+export const visitorSeen = pgTable('visitor_seen', {
+  visitor: char('visitor', { length: 64 }).primaryKey(),
+  firstDay: date('first_day', { mode: 'string' }).notNull(),
+  country: char('country', { length: 2 }),
+})
+
+export const usageDaily = pgTable(
+  'usage_daily',
+  {
+    day: date('day', { mode: 'string' }).notNull(),
+    pageType: text('page_type').notNull(),
+    visitors: integer('visitors').notNull(),
+    views: integer('views').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.pageType] })],
+)
+
+export const usageMonthly = pgTable('usage_monthly', {
+  month: char('month', { length: 7 }).primaryKey(),
+  visitors: integer('visitors').notNull(),
 })
