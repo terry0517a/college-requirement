@@ -16,3 +16,12 @@ export async function rateLimitPrune(sql: Sql, now: Date): Promise<void> {
   const cutoff = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000)
   await sql`delete from rate_limit_event where created_at < ${cutoff}`
 }
+
+// Removes one hit of this purpose and key (used to undo an attempt that turned out fine).
+export async function rateLimitRelease(sql: Sql, purpose: string, key: string, now: Date): Promise<void> {
+  await sql`
+    delete from rate_limit_event where ctid = (
+      select ctid from rate_limit_event
+      where purpose = ${purpose} and key = ${key} and created_at = ${now}
+      limit 1)`
+}

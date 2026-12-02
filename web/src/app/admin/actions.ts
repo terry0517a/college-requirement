@@ -7,7 +7,7 @@ import { checkPassword } from '@/lib/admin/password'
 import { requireAdmin } from '@/lib/admin/guard'
 import { SESSION_COOKIE, SESSION_HOURS, createSessionToken } from '@/lib/admin/session'
 import { clientInfo } from '@/lib/server/client-info'
-import { rateLimitCount, rateLimitHit } from '@/lib/server/rate-limit'
+import { rateLimitCount, rateLimitHit, rateLimitRelease } from '@/lib/server/rate-limit'
 import { getAppSecret, hmacHex } from '@/lib/server/secret'
 import { taipeiDay } from '@/lib/server/taipei-time'
 
@@ -25,14 +25,17 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   const { ip } = clientInfo(await headers())
   const key = hmacHex(secret, ['login', taipeiDay(now), ip ?? 'unknown'])
 
-  const fails = await rateLimitCount(sql, 'login_fail', key, new Date(now.getTime() - WINDOW_MS))
-  if (fails >= MAX_FAILS) return { error: '嘗試次數過多，請 15 分鐘後再試' }
+  // Record the attempt first, then decide from a count that includes it: requests
+  // sent at the same moment cannot all slip under the limit before a failure is written.
+  await rateLimitHit(sql, 'login_fail', key, now)
+  const attempts = await rateLimitCount(sql, 'login_fail', key, new Date(now.getTime() - WINDOW_MS))
+  if (attempts > MAX_FAILS) return { error: '嘗試次數過多，請 15 分鐘後再試' }
 
   const password = formData.get('password')
-  if (typeof password !== 'string' || !checkPassword(password)) {
-    await rateLimitHit(sql, 'login_fail', key, now)
-    return { error: '密碼錯誤' }
-  }
+  if (typeof password !== 'string' || !checkPassword(password)) return { error: '密碼錯誤' }
+
+  // A successful login leaves no failure counted against the source.
+  await rateLimitRelease(sql, 'login_fail', key, now)
 
   ;(await cookies()).set(SESSION_COOKIE, createSessionToken(secret, now), {
     httpOnly: true,
