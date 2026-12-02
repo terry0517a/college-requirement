@@ -10,7 +10,7 @@ export async function isAdmin(): Promise<boolean> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value
   const secret = getAppSecret()
   if (!secret) return false
-  return verifySessionToken(secret, token, new Date())
+  return verifySessionToken(secret, process.env.ADMIN_PASSWORD, token, new Date())
 }
 
 export async function requireAdmin(): Promise<void> {

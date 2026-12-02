@@ -19,7 +19,8 @@ const WINDOW_MS = 15 * 60 * 1000
 export async function loginAction(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const secret = getAppSecret()
   const sql = getWriteSql()
-  if (!secret || !sql || !process.env.ADMIN_PASSWORD) return { error: '後台尚未設定' }
+  const adminPassword = process.env.ADMIN_PASSWORD
+  if (!secret || !sql || !adminPassword) return { error: '後台尚未設定' }
 
   const now = new Date()
   const { ip } = clientInfo(await headers())
@@ -40,7 +41,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   // A successful login leaves no failure counted against the source.
   await rateLimitRelease(sql, 'login_fail', key, now)
 
-  ;(await cookies()).set(SESSION_COOKIE, createSessionToken(secret, now), {
+  ;(await cookies()).set(SESSION_COOKIE, createSessionToken(secret, adminPassword, now), {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'strict',
