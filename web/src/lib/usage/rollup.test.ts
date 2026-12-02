@@ -81,3 +81,25 @@ test('rollup prunes rate-limit rows older than 2 days but keeps the ones still i
   ])
   await sql`delete from rate_limit_event`
 })
+
+test('a row arriving for a day already rolled up is dropped and leaves usage_daily consistent', async () => {
+  await rollupUsage(sql, at('2026-12-02T03:00:00Z'))
+  const first = await daily()
+  // A late write for 12/01: a new visitor on a page type that had no row that day.
+  await sql`insert into visit_day (day, visitor, page_type, views) values ('2026-12-01', ${'f'.repeat(64)}, 'explore', 7)`
+  await sql`insert into visit_month (month, visitor) values ('2026-12', ${'f'.repeat(64)})`
+  await rollupUsage(sql, at('2026-12-02T04:00:00Z'))
+  expect(await daily()).toEqual(first)
+  expect(await one`select count(*)::int n from visit_day where day='2026-12-01'`).toEqual({ n: 0 })
+  const [all] = await rows`select visitors, views from usage_daily where day='2026-12-01' and page_type='all'`
+  const [types] = await rows`select sum(views)::int views from usage_daily where day='2026-12-01' and page_type<>'all'`
+  expect(types.views).toBe(all.views)
+})
+
+test('a late month row is dropped once that month is rolled up', async () => {
+  await rollupUsage(sql, at('2027-01-02T03:00:00Z'))
+  await sql`insert into visit_month (month, visitor) values ('2026-12', ${'f'.repeat(64)})`
+  await rollupUsage(sql, at('2027-01-02T04:00:00Z'))
+  expect(await rows`select month, visitors from usage_monthly`).toEqual([{ month: '2026-12', visitors: 2 }])
+  expect(await one`select count(*)::int n from visit_month`).toEqual({ n: 0 })
+})

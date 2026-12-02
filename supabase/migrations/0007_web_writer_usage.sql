@@ -1,7 +1,7 @@
 -- Write role the Next.js website uses for visitor counting and rate limiting,
 -- plus the six tables it writes. web_writer may select/insert/update/delete on
--- these six tables only; it has no grant on any school-data table. web_reader
--- and anon get no grant and no policy here, so usage data stays private.
+-- these six tables only; it has no grant on any school-data table. web_reader,
+-- anon and authenticated get no grant and no policy, so usage data stays private.
 -- Production: the owner sets a password and LOGIN on this role in Supabase.
 -- The role itself is created nologin here (no secrets in the repo).
 -- Every table enables RLS with one `{table}_web_writer_all` policy.
@@ -60,6 +60,20 @@ grant usage on schema public to web_writer;
 grant select, insert, update, delete on rate_limit_event, visit_day, visit_month,
   visitor_seen, usage_daily, usage_monthly to web_writer;
 grant usage, select on sequence rate_limit_event_id_seq to web_writer;
+
+-- Supabase's default privileges grant new tables to anon and authenticated; take
+-- that back so only web_writer can touch usage data (authenticated may not exist
+-- on plain Postgres).
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on rate_limit_event, visit_day, visit_month, visitor_seen, usage_daily, usage_monthly from anon;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    revoke all on rate_limit_event, visit_day, visit_month, visitor_seen, usage_daily, usage_monthly from authenticated;
+  end if;
+end
+$$;
 
 alter table rate_limit_event enable row level security;
 alter table visit_day enable row level security;

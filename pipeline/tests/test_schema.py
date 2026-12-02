@@ -161,3 +161,19 @@ def test_usage_tables_only_have_writer_policy(db):
     for t in USAGE_TABLES:
         rows = db.execute("select policyname, cmd, roles from pg_policies where tablename=%s", (t,)).fetchall()
         assert rows == [(f"{t}_web_writer_all", "ALL", ["web_writer"])], t
+
+@pytest.mark.parametrize("table", USAGE_TABLES)
+def test_anon_cannot_read_usage_tables(db, table):
+    # On Supabase anon can use the public schema; grant that here (rolled back) so the
+    # check reaches the table privilege instead of stopping at the schema.
+    db.execute("grant usage on schema public to anon")
+    db.execute("set local role anon")
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        db.execute(f"select count(*) from {table}")
+
+def test_usage_tables_grant_nothing_to_anon_or_authenticated(db):
+    rows = db.execute(
+        "select table_name, grantee from information_schema.role_table_grants"
+        " where table_schema = 'public' and table_name = any(%s) and grantee in ('anon', 'authenticated')",
+        (list(USAGE_TABLES),)).fetchall()
+    assert rows == []
