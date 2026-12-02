@@ -113,6 +113,10 @@ export default async function AboutPage({ params }: PageProps<'/[locale]/about'>
         <h2 className={h2}>{t.privacyTitle}</h2>
         <p>{t.privacyBody}</p>
       </section>
+      <section className="space-y-2">
+        <h2 className={h2}>{t.usageTitle}</h2>
+        <p>{t.usageBody}</p>
+      </section>
     </div>
   )
 }
