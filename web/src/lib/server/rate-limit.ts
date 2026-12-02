@@ -1,5 +1,8 @@
 import 'server-only'
-import type { Sql } from 'postgres'
+import type { ISql } from 'postgres'
+
+// Accepts a pool or a transaction.
+type Sql = ISql
 
 export async function rateLimitHit(sql: Sql, purpose: string, key: string, now: Date): Promise<void> {
   await sql`insert into rate_limit_event (purpose, key, created_at) values (${purpose}, ${key}, ${now})`

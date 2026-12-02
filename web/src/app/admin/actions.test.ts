@@ -47,3 +47,13 @@ test('simultaneous wrong attempts: at most 5 get compared, the rest are locked o
   expect(await loginAction({ error: null }, form(process.env.ADMIN_PASSWORD!))).toEqual({ error: '嘗試次數過多，請 15 分鐘後再試' })
   expect(set).not.toHaveBeenCalled()
 })
+
+test('attempts made while locked out add no rows', async () => {
+  for (let i = 0; i < 5; i++) await loginAction({ error: null }, form('nope'))
+  const before = await sql`select 1 from rate_limit_event where purpose = 'login_fail'`
+  for (let i = 0; i < 3; i++) {
+    expect(await loginAction({ error: null }, form('nope'))).toEqual({ error: '嘗試次數過多，請 15 分鐘後再試' })
+  }
+  expect(await sql`select 1 from rate_limit_event where purpose = 'login_fail'`).toHaveLength(before.length)
+  expect(before).toHaveLength(5)
+})

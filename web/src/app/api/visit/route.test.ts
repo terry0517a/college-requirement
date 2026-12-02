@@ -19,7 +19,7 @@ const req = (path: unknown, headers: Record<string, string> = {}) =>
   })
 
 async function clean() {
-  for (const t of ['visit_day', 'visit_month', 'visitor_seen', 'usage_daily', 'usage_monthly']) {
+  for (const t of ['visit_day', 'visit_month', 'visitor_seen', 'usage_daily', 'usage_monthly', 'rate_limit_event']) {
     await sql.unsafe(`delete from ${t}`)
   }
 }
@@ -62,9 +62,24 @@ test.each([
   ],
   ['non-string path', () => req(42)],
   ['oversized body', () => req('/zh/' + 'a'.repeat(2000))],
+  ['content-length over 1024', () => req('/zh', { 'content-length': '5000' })],
+  ['cross-origin Origin', () => req('/zh', { origin: 'https://evil.example' })],
+  ['opaque Origin', () => req('/zh', { origin: 'null' })],
+  ['Sec-Fetch-Site cross-site', () => req('/zh', { 'sec-fetch-site': 'cross-site' })],
+  ['Sec-Fetch-Site same-site', () => req('/zh', { 'sec-fetch-site': 'same-site' })],
 ])('%s: 204 and nothing written', async (_n, make) => {
   expect((await POST(make())).status).toBe(204)
   expect(await count()).toEqual({ n: 0 })
+})
+
+test.each([
+  ['same Origin as Host', { origin: 'https://site.example', host: 'site.example' }],
+  ['Origin matching the request URL', { origin: 'http://x' }],
+  ['Sec-Fetch-Site same-origin', { 'sec-fetch-site': 'same-origin' }],
+  ['neither header', {}],
+])('%s: counted', async (_n, headers: Record<string, string>) => {
+  expect((await POST(req('/zh', headers))).status).toBe(204)
+  expect(await count()).toEqual({ n: 1 })
 })
 
 test('missing APP_SECRET: 204 and nothing written', async () => {

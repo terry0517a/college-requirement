@@ -65,3 +65,19 @@ test('past months roll up into usage_monthly; visitor_seen is never deleted', as
   expect(await one`select count(*)::int n from visit_month`).toEqual({ n: 0 })
   expect(await one`select count(*)::int n from visitor_seen`).toEqual({ n: 2 })
 })
+
+test('rollup prunes rate-limit rows older than 2 days but keeps the ones still in use', async () => {
+  const K = (c: string) => c.repeat(64)
+  await sql`delete from rate_limit_event`
+  const now = at('2026-12-05T15:59:00Z') // 23:59 Taipei: today's visit_new hits are almost a day old
+  await sql`insert into rate_limit_event (purpose, key, created_at) values
+    ('visit_new', ${K('a')}, '2026-12-02T00:00:00Z'),
+    ('visit_new', ${K('b')}, '2026-12-04T16:00:00Z'),
+    ('login_fail', ${K('c')}, '2026-12-05T15:50:00Z')`
+  await rollupUsage(sql, now)
+  expect(await rows`select purpose from rate_limit_event order by purpose`).toEqual([
+    { purpose: 'login_fail' },
+    { purpose: 'visit_new' },
+  ])
+  await sql`delete from rate_limit_event`
+})

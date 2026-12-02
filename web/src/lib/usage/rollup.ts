@@ -1,5 +1,6 @@
 import 'server-only'
 import type { Sql } from 'postgres'
+import { rateLimitPrune } from '@/lib/server/rate-limit'
 import { taipeiDay, taipeiMonth } from '@/lib/server/taipei-time'
 
 export async function rollupUsage(sql: Sql, now: Date): Promise<void> {
@@ -28,4 +29,7 @@ export async function rollupUsage(sql: Sql, now: Date): Promise<void> {
       on conflict do nothing`
     await tx`delete from visit_month where month < ${month}`
   })
+  // Keeps rows from the last 2 days: longer than the 15-minute login window and the
+  // one Taipei day the visit_new cap counts over.
+  await rateLimitPrune(sql, now)
 }

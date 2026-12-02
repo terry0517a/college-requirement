@@ -12,8 +12,25 @@ function done(): Response {
   return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } })
 }
 
+// Only the site's own pages may report a visit: a browser sends Origin and/or
+// Sec-Fetch-Site on this POST; requests carrying neither (old browsers) are allowed.
+function crossSite(h: Headers, url: string): boolean {
+  const site = h.get('sec-fetch-site')
+  if (site !== null && site !== 'same-origin') return true
+  const origin = h.get('origin')
+  if (origin === null) return false
+  const host = h.get('host') ?? new URL(url).host
+  try {
+    return new URL(origin).host !== host
+  } catch {
+    return true
+  }
+}
+
 export async function POST(request: Request): Promise<Response> {
   try {
+    if (crossSite(request.headers, request.url)) return done()
+    if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY) return done()
     const text = await request.text()
     if (text.length > MAX_BODY) return done()
     let path: unknown

@@ -25,11 +25,14 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   const { ip } = clientInfo(await headers())
   const key = hmacHex(secret, ['login', taipeiDay(now), ip ?? 'unknown'])
 
-  // Record the attempt first, then decide from a count that includes it: requests
+  const since = new Date(now.getTime() - WINDOW_MS)
+  const locked = { error: '嘗試次數過多，請 15 分鐘後再試' }
+  // Already locked out: refuse without writing, so repeated requests cannot grow the table.
+  if ((await rateLimitCount(sql, 'login_fail', key, since)) >= MAX_FAILS) return locked
+  // Otherwise record the attempt first, then decide from a count that includes it: requests
   // sent at the same moment cannot all slip under the limit before a failure is written.
   await rateLimitHit(sql, 'login_fail', key, now)
-  const attempts = await rateLimitCount(sql, 'login_fail', key, new Date(now.getTime() - WINDOW_MS))
-  if (attempts > MAX_FAILS) return { error: '嘗試次數過多，請 15 分鐘後再試' }
+  if ((await rateLimitCount(sql, 'login_fail', key, since)) > MAX_FAILS) return locked
 
   const password = formData.get('password')
   if (typeof password !== 'string' || !checkPassword(password)) return { error: '密碼錯誤' }
