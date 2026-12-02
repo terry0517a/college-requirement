@@ -112,3 +112,10 @@ test('IPv4 is used as is', async () => {
   await recordVisit(sql, { ...V, ip: '1.2.3.5', now: T })
   expect(await codes()).toEqual({ day: 2, month: 2, ever: 2 })
 })
+
+test('the new-visitor cap covers a whole IPv6 /64; another /64 has its own', async () => {
+  for (let i = 0; i < 40; i++) await recordVisit(sql, { ...V, ip: `2001:db8:1:2::${(i + 1).toString(16)}`, ua: ua(i), now: T })
+  expect(await one`select count(distinct visitor)::int n from visit_day`).toEqual({ n: 30 })
+  await recordVisit(sql, { ...V, ip: '2001:db8:1:3::1', ua: ua(50), now: T })
+  expect(await one`select count(distinct visitor)::int n from visit_day`).toEqual({ n: 31 })
+})

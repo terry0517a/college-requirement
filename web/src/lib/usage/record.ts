@@ -43,7 +43,8 @@ export async function recordVisit(sql: Sql, v: Visit): Promise<void> {
     await write(sql)
     return
   }
-  const srcKey = hmacHex(v.secret, ['visit_src', day, v.ip])
+  // Keyed on the normalised IP so rotating addresses inside one IPv6 /64 shares one cap.
+  const srcKey = hmacHex(v.secret, ['visit_src', day, ip])
   const dayStart = new Date(`${day}T00:00:00+08:00`)
   await sql.begin(async (tx) => {
     // One source at a time, so concurrent requests cannot all slip under the cap.
