@@ -54,9 +54,9 @@
 
 ## 寫入身分與後台
 
-使用統計與 `/admin` 管理後台需要寫入資料庫，因此要多設定一個寫入身分 `web_writer`。三個環境變數（`DATABASE_WRITE_URL`、`ADMIN_PASSWORD`、`APP_SECRET`）任一沒設定時：公開頁面照常瀏覽，但不計人數、也無法登入後台。以下步驟由儲存庫擁有者做一次。
+使用統計、案例投稿與 `/admin` 管理後台需要寫入資料庫，因此要多設定一個寫入身分 `web_writer`。三個環境變數（`DATABASE_WRITE_URL`、`ADMIN_PASSWORD`、`APP_SECRET`）任一沒設定時：公開頁面（包含案例列表與詳情）照常瀏覽，但不計人數、投稿表單送出時顯示「投稿功能暫時無法使用，請稍後再試。」、也無法登入後台（送出密碼後顯示「後台尚未設定」）。以下步驟由儲存庫擁有者做一次。
 
-前置：先在正式資料庫套用 `supabase/migrations/0007_web_writer_usage.sql`（做法同本文件第一節第 3 步的 `supabase db push`），它會建立 `web_writer` 角色與統計用資料表。
+前置：先在正式資料庫套用 `supabase/migrations/0007_web_writer_usage.sql` 與 `supabase/migrations/0008_cases.sql`（做法同本文件第一節第 3 步的 `supabase db push`）。0007 建立 `web_writer` 角色與統計用資料表；0008 建立案例資料表與公開檢視表 `case_public`（`web_reader` 只能讀這個檢視表，讀不到管理連結雜湊與內容雜湊）。
 
 1. **Supabase：為 `web_writer` 設密碼並開啟登入。** 左側選單 SQL Editor → New query，貼上下面這行，把 `<自訂強密碼>` 換成自己想的強密碼（請記下來，不要與其他密碼相同），按 Run：
 
@@ -87,15 +87,25 @@
 
 **連線池拒絕 `web_writer` 時：** 若步驟 2 的連線字串無法登入，改用 Supabase 的直接連線（Direct connection，不經連線池）字串，使用者名稱仍是 `web_writer`，作為 `DATABASE_WRITE_URL`。若直接連線也不行，請停下來、不要往下做，並把狀況告訴維護者；**不得改用 `postgres` 身分寫入**，因為 `postgres` 會略過資料列層級權限（RLS），權限限制就失去作用。
 
-**關於來源辨識：** 訪客計數與登入鎖定是從 Vercel 設定的 `x-forwarded-for` 標頭辨識來源。若日後網站改放在別的主機，該主機必須自行覆寫這個標頭，否則來源可被偽造。
+**關於來源辨識：** 訪客計數、投稿頻率限制與登入鎖定是從 Vercel 設定的 `x-forwarded-for` 標頭辨識來源。若日後網站改放在別的主機，該主機必須自行覆寫這個標頭，否則來源可被偽造；也必須保留原本的 `Host` 標頭，否則跨站檢查（比對 `Origin` 與 `Host`）會把所有造訪都丟掉，統計會一直是零。
+
+### 日常管理：下架或刪除案例
+
+登入 `https://<你的網址>/admin`（預設進入案例管理頁），可依狀態與校名關鍵字找到案例，按「下架」（公開頁面立刻看不到，可「恢復」）或「永久刪除」（需二次確認，無法復原）。發現案例含個資或廣告時請先下架。
+
+### 關於外部連結
+
+美國學校頁有一個連到 Reddit 搜尋的外部連結，由訪客自己點開；本站不抓取、不呼叫 Reddit，也沒有任何 Reddit 的金鑰或設定。
 
 ### 上線前請擁有者確認
 
-以下三項需要由擁有者在正式環境手動確認，不可略過：
+以下項目需要由擁有者在正式環境手動確認，不可略過：
 
-1. 到 Vercel 專案 Settings → Environment Variables 查看 `DATABASE_URL`，使用者名稱是 `web_reader.` 開頭還是 `postgres.` 開頭。若是 `postgres.` 開頭，到 GitHub 開一個 Issue 記錄，並在案例投稿功能上線前改回 `web_reader`。
-2. 在正式資料庫套用 `0007_web_writer_usage.sql`，再依本節步驟 1–5 完成設定。
+1. 到 Vercel 專案 Settings → Environment Variables 查看 `DATABASE_URL`，使用者名稱必須是 `web_reader.` 開頭。若是 `postgres.` 開頭，`postgres` 會略過資料列層級權限（RLS），已下架案例與兩個雜湊欄的保護就只剩程式層；請改回 `web_reader`（做法見上方「網站（Vercel）」步驟 1），並在案例投稿功能上線前完成。若暫時無法改，到 GitHub 開一個 Issue 記錄。
+2. 在正式資料庫套用 `0007_web_writer_usage.sql` 與 `0008_cases.sql`，再依本節步驟 1–5 完成設定。
 3. 上線後開 `/admin/usage`，自己瀏覽幾個頁面後重新整理，確認「今天」的數字有增加，並記下畫面上的統計起始日。
+4. 上線後自己投一則測試案例（內容不含個資），確認它出現在該校系頁；用成功頁的管理連結刪除它；再到 `/admin/usage` 確認累計投稿數有計入這一則（刪除後累計數不減少，目前公開數則減少）。
+5. 確認 `https://<你的網址>/zh/cases/manage/<任意字串>` 顯示找不到，且回應標頭含 `Referrer-Policy: no-referrer`。
 
 ## 排程
 

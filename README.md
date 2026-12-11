@@ -51,7 +51,9 @@ export DATABASE_URL=postgresql://localhost/collegedata_web_test
 npm run build && npm run test:e2e   # 3000 埠被占用時加 E2E_PORT=3107
 ```
 
-使用統計與管理後台（`/admin`）另需三個**可選**的環境變數，本機開發可寫在 `web/.env.local`：`DATABASE_WRITE_URL`（`web_writer` 的連線字串）、`ADMIN_PASSWORD`（後台密碼，自訂）、`APP_SECRET`（隨機長字串，例如 `openssl rand -hex 32` 的結果）。任一未設定時，統計與後台停用（不計人數、後台拒絕登入），其餘頁面、建置與測試不受影響。
+使用統計與管理後台（`/admin`）另需三個**可選**的環境變數，本機開發可寫在 `web/.env.local`：`DATABASE_WRITE_URL`（`web_writer` 的連線字串）、`ADMIN_PASSWORD`（後台密碼，自訂）、`APP_SECRET`（隨機長字串，例如 `openssl rand -hex 32` 的結果）。案例投稿（`/zh/cases/new`）同樣需要 `DATABASE_WRITE_URL` 與 `APP_SECRET`，後台的案例管理需要三者齊全。任一未設定時，統計、投稿與後台停用（不計人數、投稿送出時顯示「投稿功能暫時無法使用」、後台登入顯示「後台尚未設定」），案例列表與詳情、其餘頁面、建置與測試不受影響。
+
+案例資料表由 `supabase/migrations/0008_cases.sql` 建立；`npm run test:db-setup` 會一併套用。CI 會讓 `web_reader`、`web_writer` 以僅供測試的密碼登入，用真正的受限角色跑測試；本機要重現時，在測試資料庫執行 `alter role web_writer login password '<自訂測試密碼>'`（`web_reader` 同理），並設定 `DATABASE_WRITE_URL`（`web_writer`）、`DATABASE_URL`（`web_reader`）與 `E2E_FIXTURE_URL`（超級使用者，供測試準備資料用）。
 
 `DATABASE_URL` 只在伺服器端讀取。部署到 Vercel 的設定見[部署說明](docs/deploy.md#網站vercel)。
 

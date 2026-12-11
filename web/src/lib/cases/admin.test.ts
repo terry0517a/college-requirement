@@ -1,3 +1,4 @@
+import { sql as readSql } from '@/db/client'
 import { getWriteSql } from '@/db/write-client'
 import { caseSummary, deleteCase, listAdminCases, setCaseStatus } from './admin'
 
@@ -19,7 +20,8 @@ afterAll(async () => {
 
 const ids = (r: { rows: { id: number }[] }) => r.rows.map((x) => x.id).sort()
 const publicIds = async () =>
-  (await sql<{ id: number }[]>`select id from case_public where id between 9001 and 9003`).map((r) => r.id).sort()
+  // Read through the public (web_reader) connection: that is what visitors see.
+  (await readSql<{ id: number }[]>`select id from case_public where id between 9001 and 9003`).map((r) => r.id).sort()
 
 test('list filters by status and school name, 30 per page', async () => {
   expect(ids(await listAdminCases(sql, { status: 'all', q: '', page: 1 }))).toEqual([9001, 9002, 9003])

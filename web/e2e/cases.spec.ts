@@ -9,7 +9,7 @@ import postgres from 'postgres'
 const STORY_PREFIX = '端對端測試心得'
 
 function writeUrl(): string | null {
-  const url = process.env.DATABASE_WRITE_URL ?? process.env.DATABASE_URL
+  const url = process.env.E2E_FIXTURE_URL ?? process.env.DATABASE_WRITE_URL ?? process.env.DATABASE_URL
   if (!url) return null
   const dbName = new URL(url).pathname.slice(1)
   if (!dbName.endsWith('_test')) {

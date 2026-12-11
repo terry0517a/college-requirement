@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // Locally port 3000 may be taken: run with E2E_PORT=3107. CI uses the default.
+// E2E_FIXTURE_URL (optional): superuser connection the specs use for fixtures when the app
+// itself runs as the restricted roles (DATABASE_URL=web_reader, DATABASE_WRITE_URL=web_writer).
 const port = Number(process.env.E2E_PORT ?? 3000)
 
 export default defineConfig({

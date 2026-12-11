@@ -110,6 +110,12 @@ export default async function AboutPage({ params }: PageProps<'/[locale]/about'>
         <p>{t.disclaimerBody3}</p>
       </section>
       <section className="space-y-2">
+        <h2 className={h2}>{t.casesTitle}</h2>
+        <p>{t.casesSource}</p>
+        <p>{t.casesChecks}</p>
+        <p>{t.casesDelete}</p>
+      </section>
+      <section className="space-y-2">
         <h2 className={h2}>{t.privacyTitle}</h2>
         <p>{t.privacyBody}</p>
       </section>

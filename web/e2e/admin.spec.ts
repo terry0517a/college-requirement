@@ -10,7 +10,7 @@ const PASSWORD = process.env.ADMIN_PASSWORD ?? 'test-admin-password'
 // login_fail rows first so repeated local runs cannot lock each other out. It only
 // does that on a *_test database.
 test.beforeAll(async () => {
-  const url = process.env.DATABASE_WRITE_URL ?? process.env.DATABASE_URL
+  const url = process.env.E2E_FIXTURE_URL ?? process.env.DATABASE_WRITE_URL ?? process.env.DATABASE_URL
   if (!url) return
   const dbName = new URL(url).pathname.slice(1)
   if (!dbName.endsWith('_test')) {
@@ -69,7 +69,7 @@ async function login(page: Page) {
 }
 
 async function withWriteSql<T>(fn: (sql: postgres.Sql) => Promise<T>): Promise<T | undefined> {
-  const url = process.env.DATABASE_WRITE_URL ?? process.env.DATABASE_URL
+  const url = process.env.E2E_FIXTURE_URL ?? process.env.DATABASE_WRITE_URL ?? process.env.DATABASE_URL
   if (!url) return undefined
   if (!new URL(url).pathname.slice(1).endsWith('_test')) throw new Error('refusing to write: not a *_test database')
   const sql = postgres(url, { max: 1 })
