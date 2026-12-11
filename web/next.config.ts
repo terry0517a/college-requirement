@@ -17,7 +17,12 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }]
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // A case's private manage link carries its token in the path: never send it on as a referrer.
+      // Listed last so it overrides the site-wide Referrer-Policy.
+      { source: '/:locale/cases/manage/:token', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
+    ]
   },
   cacheComponents: true,
   // false: with partial prefetching on, notFound() pages are sent with status 200 (soft 404).
