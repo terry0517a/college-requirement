@@ -18,17 +18,27 @@ export function hasScores(c: Pick<PublicCase, 'scores'>): boolean {
   return Object.keys(c.scores).length > 0
 }
 
-export default function CaseCard({ item, locale, dict }: { item: PublicCase; locale: Locale; dict: Dictionary }) {
+export default function CaseCard({
+  item,
+  locale,
+  dict,
+  heading: Heading = 'h2',
+}: {
+  item: PublicCase
+  locale: Locale
+  dict: Dictionary
+  heading?: 'h2' | 'h3'
+}) {
   const t = dict.cases
   const school = displayName(locale, item.institution.nameZh, item.institution.nameEn)
   const program = item.program ? displayName(locale, item.program.nameZh, item.program.nameEn) : item.majorText
   return (
     <li className="rounded border border-line p-4">
-      <h2 className="text-lg font-semibold break-words">
+      <Heading className="text-lg font-semibold break-words">
         <Link href={`/${locale}/cases/${item.id}`} prefetch={false} className="hover:text-brand">
           {school}
         </Link>
-      </h2>
+      </Heading>
       {program && <p className="text-sm break-words">{program}</p>}
       <p className="mt-1 text-sm text-subtle">
         {[caseYearLabel(item, dict), t.channels[item.channel]].join(' · ')}

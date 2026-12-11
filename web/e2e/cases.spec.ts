@@ -305,5 +305,8 @@ test.describe('cases on school, program and compare pages', () => {
     await expect(row).toBeVisible()
     await expect(row.locator('a[href="/zh/cases?school=1&program=101"]')).toBeVisible()
     await expect(row.locator('a[href="/zh/cases?school=10"]')).toBeVisible()
+    await page.goto('/zh/compare?ids=101,102')
+    const zero = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '案例數' }) })
+    await expect(zero.locator('a[href="/zh/cases?school=1&program=102"]')).toHaveText('0')
   })
 })

@@ -1,11 +1,12 @@
 import Link from 'next/link'
+import { unstable_rethrow } from 'next/navigation'
 import { Suspense } from 'react'
 import type { Locale } from '@/i18n/config'
 import type { Dictionary } from '@/i18n/dictionaries'
 import { recentCasesCached } from '@/lib/data'
 import CaseCard from '@/components/CaseCard'
 
-async function RecentCases({
+export async function RecentCases({
   institutionId,
   programId,
   locale,
@@ -17,7 +18,15 @@ async function RecentCases({
   dict: Dictionary
 }) {
   const t = dict.cases
-  const items = await recentCasesCached(institutionId, programId)
+  let items: Awaited<ReturnType<typeof recentCasesCached>>
+  try {
+    items = await recentCasesCached(institutionId, programId)
+  } catch (e) {
+    // Let Next's own control-flow errors through; a failed query only hides this section.
+    unstable_rethrow(e)
+    console.error('cases: section failed', e instanceof Error ? e.name : 'error')
+    return null
+  }
   if (items.length === 0) {
     return (
       <p>
@@ -32,7 +41,7 @@ async function RecentCases({
     <>
       <ul className="space-y-3">
         {items.map((c) => (
-          <CaseCard key={c.id} item={c} locale={locale} dict={dict} />
+          <CaseCard key={c.id} item={c} locale={locale} dict={dict} heading="h3" />
         ))}
       </ul>
       <p>
