@@ -50,9 +50,22 @@ const PHONE_RE = new RegExp(
   `(?<!\\d)(?:\\+?886(?:${SEP}?0)?${DIG}{9}|0${SEP}?9${DIG}{8}|0[2-8]${DIG}{7,8})(?!\\d)`,
 )
 const TW_ID_RE = new RegExp(`(?<![a-z])[a-z]${SEP}?[12]${DIG}{8}(?!\\d)`)
-const SOCIAL_RE =
-  /(?<![a-z])(?:ig|instagram|line|fb|facebook|telegram|tg|wechat|whatsapp|discord|threads)(?:\s*id)?\s*[:：]\s*\S|微信\s*[:：]?\s*[a-z0-9_-]{3,}|(?<![a-z0-9._])@[a-z0-9._]{3,}/
+// A platform word, then an optional "id"/"帳號"/"是"/colon, then a handle-like ASCII
+// token (4+ characters with a digit, "_", "." or "#", and not just a short number such as
+// a year), or the older "platform: anything" form, or "@handle" (spaces allowed after @).
+const PLATFORM = String.raw`(?<![a-z])(?:ig|instagram|line|fb|facebook|telegram|tg|wechat|whatsapp|discord|dc|threads|twitter)|微信|賴`
+const HANDLE = String.raw`(?<![a-z0-9_.#])(?=[a-z0-9_.#]*[0-9_.#])(?!\d{1,4}(?:\.\d+)?(?![a-z0-9_.#]))[a-z0-9_.#]{4,}`
+const SOCIAL_RE = new RegExp(
+  String.raw`(?<![a-z])(?:ig|instagram|line|fb|facebook|telegram|tg|wechat|whatsapp|discord|threads)(?:\s*id)?\s*[:：]\s*\S` +
+    String.raw`|微信\s*[:：]?\s*[a-z0-9_-]{3,}` +
+    `|(?:${PLATFORM})(?:\\s*(?:id|帳號|账号|是|[:：]))*\\s*${HANDLE}` +
+    String.raw`|(?<![a-z0-9._])@\s*[a-z0-9._]{3,}`,
+)
 const ADDRESS_RE = /[路街]\s*\d+\s*(?:號|巷|弄)|\d+\s*[巷弄]\s*\d*\s*[弄號]|段\s*\d+\s*號/
+
+// A full date (2025/03/01, 2024-09-01, 2026.09.12); blanked before the phone scan so a
+// date range ("2025/03/01 - 2025/03/20") does not read as one long number.
+const DATE_RE = /(?<!\d)(?:19|20)\d{2}[/.-]\d{1,2}[/.-]\d{1,2}(?!\d)/g
 
 export function findContacts(s: string): ContactKind[] {
   const t = deobfuscate(fold(s))
@@ -60,19 +73,27 @@ export function findContacts(s: string): ContactKind[] {
   const out: ContactKind[] = []
   if (URL_RE.test(t)) out.push('url')
   if (EMAIL_RE.test(t)) out.push('email')
-  if (PHONE_RE.test(n)) out.push('phone')
+  if (PHONE_RE.test(n.replace(DATE_RE, ' '))) out.push('phone')
   if (TW_ID_RE.test(n)) out.push('tw_id')
   if (SOCIAL_RE.test(t)) out.push('social')
   if (ADDRESS_RE.test(t)) out.push('address')
   return out
 }
 
+// Always an ad, whatever the context.
 const AD_KEYWORDS = [
-  '補習班招生', '代辦', '代寫', '加賴', '加line', '優惠', '折扣碼', '免費諮詢', '私訊我',
-  'promo code', 'discount', 'essay writing service', 'dm me',
+  '補習班招生', '加賴', '加line', '折扣碼', '免費諮詢', '私訊我',
+  'promo code', 'essay writing service', 'dm me',
 ].map((k) => k.replace(/\s+/g, ''))
+// Words a student may use in an ordinary story ("我沒有找代辦"); an ad only together
+// with a solicitation word.
+const AD_CONTEXT_WORDS = ['代辦', '代寫', '優惠', 'discount']
+const SOLICIT_CJK = /找我|聯絡|聯繫|私訊|加(?:我|賴|line|好友|ig|微信)|歡迎|洽詢|請洽|來洽|諮詢|報名/
+const SOLICIT_EN = /\b(?:contact|dm|message me|inbox me)\b/
 
 export function hasAdKeyword(s: string): boolean {
-  const t = normalizeForScan(s).replace(/\s+/g, '')
-  return AD_KEYWORDS.some((k) => t.includes(k))
+  const spaced = normalizeForScan(s)
+  const t = spaced.replace(/\s+/g, '')
+  if (AD_KEYWORDS.some((k) => t.includes(k))) return true
+  return AD_CONTEXT_WORDS.some((k) => t.includes(k)) && (SOLICIT_CJK.test(t) || SOLICIT_EN.test(spaced))
 }

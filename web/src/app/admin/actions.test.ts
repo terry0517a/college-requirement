@@ -26,7 +26,7 @@ test('wrong password is reported and sets no cookie', async () => {
 })
 
 test('right password sets the session cookie and redirects', async () => {
-  await expect(loginAction({ error: null }, form(process.env.ADMIN_PASSWORD!))).rejects.toThrow('REDIRECT:/admin/usage')
+  await expect(loginAction({ error: null }, form(process.env.ADMIN_PASSWORD!))).rejects.toThrow('REDIRECT:/admin/cases')
   expect(set).toHaveBeenCalledTimes(1)
   expect(set.mock.calls[0][0]).toBe('admin_session')
   expect(await sql`select 1 from rate_limit_event where purpose = 'login_fail'`).toHaveLength(0)

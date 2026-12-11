@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { hasLocale, locales, type Locale } from '@/i18n/config'
 import { getDictionary, type Dictionary } from '@/i18n/dictionaries'
 import { getCaseCached, listCaseIdsForSitemapCached } from '@/lib/data'
-import { formatDate } from '@/lib/format'
+import { fillTemplate, formatDate } from '@/lib/format'
 import { displayName } from '@/lib/names'
 import { parseId } from '@/lib/ids'
 import { AST_SUBJECTS } from '@/lib/cases/types'
@@ -19,10 +19,11 @@ export async function generateStaticParams() {
 
 function title(c: PublicCase, locale: Locale, dict: Dictionary): string {
   const program = c.program ? displayName(locale, c.program.nameZh, c.program.nameEn) : (c.majorText ?? '')
-  return dict.cases.detailTitle
-    .replace('{school}', displayName(locale, c.institution.nameZh, c.institution.nameEn))
-    .replace('{program}', program)
-    .replace('{year}', String(c.applyYear))
+  return fillTemplate(dict.cases.detailTitle, {
+    school: displayName(locale, c.institution.nameZh, c.institution.nameEn),
+    program,
+    year: String(c.applyYear),
+  })
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -138,7 +139,7 @@ function CaseView({ c, locale, dict }: { c: PublicCase; locale: Locale; dict: Di
             </section>
           ),
       )}
-      <p className="text-sm text-subtle">{t.submittedOn.replace('{date}', formatDate(c.createdAt, locale))}</p>
+      <p className="text-sm text-subtle">{fillTemplate(t.submittedOn, { date: formatDate(c.createdAt, locale) })}</p>
       <p className="flex flex-wrap gap-4 text-sm">
         <Link href={`/${locale}/schools/${c.institution.id}`} prefetch={false} className="text-brand underline">
           {t.toSchool}

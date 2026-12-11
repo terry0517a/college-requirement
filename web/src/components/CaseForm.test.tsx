@@ -264,6 +264,23 @@ test('Enter in the school box never submits the form', async () => {
   expect(fireEvent.keyDown(box, { key: 'Enter' })).toBe(false)
 })
 
+test('keys pressed while an input method is composing are left to the input method', async () => {
+  render(ui())
+  const box = screen.getByLabelText('學校')
+  fireEvent.change(box, { target: { value: '臺灣大學' } })
+  await screen.findByRole('option', { name: /國立臺灣大學/ })
+  // Enter / arrows confirm or move the IME candidate; the school list must not react.
+  expect(fireEvent.keyDown(box, { key: 'ArrowDown', isComposing: true })).toBe(true)
+  expect(fireEvent.keyDown(box, { key: 'Enter', keyCode: 229 })).toBe(true)
+  expect(fireEvent.keyDown(box, { key: 'Enter', isComposing: true })).toBe(true)
+  expect(screen.getByRole('listbox')).toBeTruthy()
+  const option = screen.getByRole('option', { name: /國立臺灣大學/ })
+  expect(option.getAttribute('aria-selected')).toBe('false')
+  // After composition ends the keys work again.
+  fireEvent.keyDown(box, { key: 'ArrowDown' })
+  expect(option.getAttribute('aria-selected')).toBe('true')
+})
+
 test('the form posts (never GET) and the summary uses the dictionary separator', async () => {
   submit.mockResolvedValue({ status: 'error', errors: [{ field: 'story', reason: 'contact', code: 'contact_phone' }] })
   const { container } = render(<CaseForm locale="en" t={en.caseForm} c={en.cases} />)

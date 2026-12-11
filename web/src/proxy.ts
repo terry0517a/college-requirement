@@ -12,12 +12,21 @@ function pickLocale(req: NextRequest): string {
   return defaultLocale
 }
 
-// A database error lets the request through: the page then decides (and fails visibly).
+const LOOKUP_TIMEOUT_MS = 2500
+
+// A database error, or a lookup slower than LOOKUP_TIMEOUT_MS, lets the request through:
+// the page then decides (and fails visibly). A hung connection must not hang the proxy.
 async function ownCaseExists(token: string): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(true), LOOKUP_TIMEOUT_MS)
+  })
   try {
-    return (await getOwnCase(token)) !== null
+    return await Promise.race([getOwnCase(token).then((c) => c !== null), timeout])
   } catch {
     return true
+  } finally {
+    clearTimeout(timer)
   }
 }
 

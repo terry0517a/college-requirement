@@ -39,3 +39,10 @@ export function formatRange(r: { p25: number; p75: number } | null): string {
 export function listSep(locale: Locale): string {
   return locale === 'zh' ? '、' : ', '
 }
+
+// Fills {name} placeholders in one pass. Values are inserted literally (a function
+// replacer, so "$&" or "$'" in user text is not interpreted, and a value containing
+// "{other}" is not filled again). Unknown placeholders are left as they are.
+export function fillTemplate(tpl: string, vals: Record<string, string>): string {
+  return tpl.replace(/\{(\w+)\}/g, (m, k: string) => (Object.hasOwn(vals, k) ? vals[k] : m))
+}

@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import type { ISql, Sql } from 'postgres'
 import { getWriteSql } from '@/db/write-client'
 import { getAppSecret, hmacHex } from '@/lib/server/secret'
+import { normalizeIpForLongTerm } from '@/lib/server/client-info'
 import { rateLimitCount, rateLimitHit } from '@/lib/server/rate-limit'
 import { taipeiDay } from '@/lib/server/taipei-time'
 import { contentHash, moderate, type Target } from './moderate'
@@ -13,8 +14,15 @@ export type SubmitResult =
   | { ok: false; errors: FieldError[] }
   | { ok: 'dropped' }
 
+// Per source (IP + browser string).
 const MAX_ATTEMPTS_PER_HOUR = 30
 const MAX_SUCCESS_PER_DAY = 5
+// Per network (IP, IPv6 cut to /64; no browser string), so changing the browser string
+// does not reset the limits.
+const NET_MAX_ATTEMPTS_PER_HOUR = 120
+const NET_MAX_SUCCESS_PER_DAY = 30
+// Site-wide circuit breaker across everyone.
+const ALL_MAX_SUCCESS_PER_DAY = 300
 const HOUR_MS = 60 * 60 * 1000
 
 // True when both the write connection and the app secret are configured, i.e. a
@@ -53,18 +61,32 @@ export async function submitCase(
   const { now } = meta
   const day = taipeiDay(now)
   const key = hmacHex(meta.secret, ['submit', day, meta.ip ?? 'unknown', meta.ua])
+  const netKey = hmacHex(meta.secret, ['submit-net', day, meta.ip ? normalizeIpForLongTerm(meta.ip) : 'unknown'])
+  const allKey = hmacHex(meta.secret, ['submit-all', day])
   const dayStart = new Date(`${day}T00:00:00+08:00`)
+  const hourAgo = new Date(now.getTime() - HOUR_MS)
   const token = randomBytes(32).toString('hex')
+  const limited = (code: 'rateLimit' | 'dailyLimit'): SubmitResult => ({
+    ok: false,
+    errors: [{ field: 'form', reason: 'rate_limit', code }],
+  })
 
-  // One source at a time, so concurrent requests cannot slip past the limits.
+  // Advisory locks so concurrent requests cannot slip past the limits. Lock order is
+  // always network -> source -> site-wide (the site-wide lock only just before the
+  // success check), so two transactions can never wait on each other in a cycle.
   return (await sql.begin(async (tx): Promise<SubmitResult> => {
+    await tx`select pg_advisory_xact_lock(hashtext(${netKey}))`
     await tx`select pg_advisory_xact_lock(hashtext(${key}))`
 
-    if ((await rateLimitCount(tx, 'submit_attempt', key, new Date(now.getTime() - HOUR_MS))) >= MAX_ATTEMPTS_PER_HOUR) {
+    if (
+      (await rateLimitCount(tx, 'submit_attempt', key, hourAgo)) >= MAX_ATTEMPTS_PER_HOUR ||
+      (await rateLimitCount(tx, 'submit_net_attempt', netKey, hourAgo)) >= NET_MAX_ATTEMPTS_PER_HOUR
+    ) {
       await countRejection(tx, now, 'rate_limit')
-      return { ok: false, errors: [{ field: 'form', reason: 'rate_limit', code: 'rateLimit' }] }
+      return limited('rateLimit')
     }
     await rateLimitHit(tx, 'submit_attempt', key, now)
+    await rateLimitHit(tx, 'submit_net_attempt', netKey, now)
 
     const target = await loadTarget(tx, input.institutionId)
     const m = moderate(input, target, now)
@@ -77,9 +99,17 @@ export async function submitCase(
       return { ok: false, errors: m.errors }
     }
 
-    if ((await rateLimitCount(tx, 'submit', key, dayStart)) >= MAX_SUCCESS_PER_DAY) {
+    if (
+      (await rateLimitCount(tx, 'submit', key, dayStart)) >= MAX_SUCCESS_PER_DAY ||
+      (await rateLimitCount(tx, 'submit_net', netKey, dayStart)) >= NET_MAX_SUCCESS_PER_DAY
+    ) {
       await countRejection(tx, now, 'rate_limit')
-      return { ok: false, errors: [{ field: 'form', reason: 'rate_limit', code: 'dailyLimit' }] }
+      return limited('dailyLimit')
+    }
+    await tx`select pg_advisory_xact_lock(hashtext(${allKey}))`
+    if ((await rateLimitCount(tx, 'submit_all', allKey, dayStart)) >= ALL_MAX_SUCCESS_PER_DAY) {
+      await countRejection(tx, now, 'rate_limit')
+      return limited('dailyLimit')
     }
 
     const c = m.value
@@ -97,6 +127,8 @@ export async function submitCase(
     }
     await tx`update site_counter set value = value + 1 where key = 'cases_submitted'`
     await rateLimitHit(tx, 'submit', key, now)
+    await rateLimitHit(tx, 'submit_net', netKey, now)
+    await rateLimitHit(tx, 'submit_all', allKey, now)
     return { ok: true, id: inserted[0].id, token }
   })) as SubmitResult
 }

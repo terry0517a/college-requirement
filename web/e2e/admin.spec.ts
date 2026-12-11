@@ -29,7 +29,7 @@ test('unauthenticated /admin goes to login; wrong password is refused; right pas
   await page.getByLabel('管理密碼').fill('wrong'); await page.getByRole('button', { name: '登入' }).click()
   await expect(page.getByText('密碼錯誤')).toBeVisible()
   await page.getByLabel('管理密碼').fill(PASSWORD); await page.getByRole('button', { name: '登入' }).click()
-  await expect(page).toHaveURL(/\/admin\/usage/)
+  await expect(page).toHaveURL(/\/admin\/cases/)
   await page.getByRole('button', { name: '登出' }).click(); await expect(page).toHaveURL(/\/admin\/login/)
   await page.goto('/admin/usage'); await expect(page).toHaveURL(/\/admin\/login/)
 })
@@ -44,7 +44,8 @@ test('export requires login; logged in, usage page, CSV and summary work', async
   expect((await request.get('/admin/usage/export')).status()).toBe(401)
   await page.goto('/admin/login')
   await page.getByLabel('管理密碼').fill(PASSWORD); await page.getByRole('button', { name: '登入' }).click()
-  await expect(page).toHaveURL(/\/admin\/usage/)
+  await expect(page).toHaveURL(/\/admin\/cases/)
+  await page.goto('/admin/usage')
   await expect(page.getByText('累計不重複訪客（瀏覽器＋網路組合）', { exact: true })).toBeVisible()
   const res = await page.request.get('/admin/usage/export')
   expect(res.status()).toBe(200)
@@ -116,17 +117,30 @@ test('case admin: list, takedown and restore show on the public page at once', a
   expect(Number((await page.getByText('累計投稿案例數', { exact: true }).locator('xpath=following-sibling::div').innerText()).replace(/,/g, ''))).not.toBeNaN()
   for (const id of ['9001', '9002', '9003']) await expect(page.getByRole('cell', { name: id, exact: true })).toBeVisible()
 
-  const row = page.getByRole('row').filter({ has: page.getByRole('cell', { name: '9002', exact: true }) })
+  // Its own case on a school no public spec looks at (institution 4), so the public cases
+  // spec (which expects seed case 9002 visible) can run in parallel without seeing a
+  // takedown in progress.
+  const story = `後台下架測試 ${Date.now()}`
+  const id = await withWriteSql(async (sql) => {
+    const [r] = await sql<{ id: number }[]>`
+      insert into case_submission (institution_id, apply_year, channel, result, story, manage_token_hash, content_hash)
+      values (4, 115, 'tw_apply', 'admitted', ${story}, md5(${story}) || md5(${story + 'a'}), md5(${story + 'b'}) || md5(${story + 'c'}))
+      returning id`
+    return r.id
+  })
+  test.skip(id === undefined, 'no write database configured')
   try {
-    expect((await page.request.get('/zh/cases/9002')).status()).toBe(200)
+    await page.goto('/admin/cases')
+    const row = page.getByRole('row').filter({ has: page.getByRole('cell', { name: String(id), exact: true }) })
+    expect((await page.request.get(`/zh/cases/${id}`)).status()).toBe(200)
     await row.getByRole('button', { name: '下架' }).click()
     await expect(row.getByRole('button', { name: '恢復' })).toBeVisible()
-    expect((await page.request.get('/zh/cases/9002')).status()).toBe(404)
+    expect((await page.request.get(`/zh/cases/${id}`)).status()).toBe(404)
     await row.getByRole('button', { name: '恢復' }).click()
     await expect(row.getByRole('button', { name: '下架' })).toBeVisible()
-    expect((await page.request.get('/zh/cases/9002')).status()).toBe(200)
+    expect((await page.request.get(`/zh/cases/${id}`)).status()).toBe(200)
   } finally {
-    await withWriteSql((sql) => sql`update case_submission set status = 'published', status_changed_at = null where id = 9002`)
+    await withWriteSql((sql) => sql`delete from case_submission where id = ${id!}`)
   }
 })
 
@@ -135,7 +149,7 @@ test('case admin: filters by status and permanently deletes a case after a secon
   const id = await withWriteSql(async (sql) => {
     const [r] = await sql<{ id: number }[]>`
       insert into case_submission (institution_id, apply_year, channel, result, story, manage_token_hash, content_hash)
-      values (1, 115, 'tw_apply', 'admitted', ${story}, md5(${story}) || md5(${story + 'a'}), md5(${story + 'b'}) || md5(${story + 'c'}))
+      values (4, 115, 'tw_apply', 'admitted', ${story}, md5(${story}) || md5(${story + 'a'}), md5(${story + 'b'}) || md5(${story + 'c'}))
       returning id`
     return r.id
   })

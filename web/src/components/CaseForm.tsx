@@ -200,6 +200,8 @@ function CaseFormBody({ locale, t, c, onDone }: Props & { onDone: () => void }) 
   }
 
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // While an input method (e.g. Zhuyin) is composing, Enter and arrows belong to it.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     // Enter in the school box picks a school; it never submits the form.
     if (e.key === 'Enter') {
       e.preventDefault()

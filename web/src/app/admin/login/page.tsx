@@ -4,7 +4,7 @@ import { isAdmin } from '@/lib/admin/guard'
 import LoginForm from './LoginForm'
 
 async function Gate() {
-  if (await isAdmin()) redirect('/admin/usage')
+  if (await isAdmin()) redirect('/admin/cases')
   return <LoginForm />
 }
 

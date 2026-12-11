@@ -50,7 +50,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     path: '/admin',
     maxAge: SESSION_HOURS * 60 * 60,
   })
-  redirect('/admin/usage')
+  redirect('/admin/cases')
 }
 
 export async function logoutAction(): Promise<void> {
