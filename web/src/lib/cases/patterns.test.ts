@@ -53,6 +53,10 @@ describe('findContacts', () => {
   test.each([
     '0912*345*678', '0912~345~678', '0912|345|678', '0912:345:678', '0912;345;678', '0912+345+678', '0912=345=678', '○九一二三四五六七八', '〇九一二三四五六七八',
   ])('more separators: %s', (s) => expect(findContacts(s)).toEqual(['phone']))
+  test.each([
+    '0 9 1 2 3 4 5 6 7 8', '0 9 12 345 678', '0 912 345 678', '3 0 9 1 2 3 4 5 6 7 8',
+    '0 9 1 2 3 4 5 6 7 8 9', '100 90 80 70 60 0 9 1 2 3 4 5 6 7 8',
+  ])('spaced-out mobile number: %s', (s) => expect(findContacts(s)).toEqual(['phone']))
   test('spaced-out ID', () => expect(findContacts('A 1 2 3 4 5 6 7 8 9')).toEqual(['tw_id']))
   test('spaced dot in a domain', () => expect(findContacts('example . com')).toEqual(['url']))
 
@@ -60,7 +64,7 @@ describe('findContacts', () => {
     '2020 2021 2022', '2019, 2020, 2021', '2020\n2021\n2022', 'SAT 1500 1510 1520', 'SAT 1400 1450 1500',
     'scores: 1520 1550 1480', '1000 2000 3000', '10 20 30 40 50', '100 90 80 70 60',
     '我考了 100 90 80 70 60 50 分，0 分', '成績 0 13 14 15 15 14 13', '學測 15 15 15 14 15 13 20',
-    'AP 5 5 4 5 3 5 5 4 5', 'GPA 4.0 4.0 3.9 3.8',
+    'AP 5 5 4 5 3 5 5 4 5', 'GPA 4.0 4.0 3.9 3.8', '2019 0 2020 0 2021 1 2022 2',
   ])('number list is not a contact: %j', (s) => expect(findContacts(s)).toEqual([]))
 
   test.each([

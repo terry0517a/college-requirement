@@ -47,7 +47,7 @@ const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/
 const SEP = String.raw`(?:\.|[\s\-_/,、・•*~|:;+=]+)`
 const DIG = `(?:${SEP}?\\d)`
 const PHONE_RE = new RegExp(
-  `(?<!\\d)(?:\\+?886(?:${SEP}?0)?${DIG}{9}|09${DIG}{8}|0[2-8]${DIG}{7,8})(?!\\d)`,
+  `(?<!\\d)(?:\\+?886(?:${SEP}?0)?${DIG}{9}|0${SEP}?9${DIG}{8}|0[2-8]${DIG}{7,8})(?!\\d)`,
 )
 const TW_ID_RE = new RegExp(`(?<![a-z])[a-z]${SEP}?[12]${DIG}{8}(?!\\d)`)
 const SOCIAL_RE =
