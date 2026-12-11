@@ -134,7 +134,7 @@ insert into strength (institution_id, topic_id, topic_name, field_name, works_co
 -- Case submissions (9001 and 9002 published, 9003 hidden) ----------------------
 insert into case_submission (id, institution_id, program_id, major_text, apply_year, channel, result, scores,
   projects_text, experiences_text, story, status, manage_token_hash, content_hash, created_at) values
-  (9001, 1, 101, null, 115, 'tw_apply', 'admitted', '{"chinese": 13, "english": 14, "mathA": 15}',
+  (9001, 1, 101, null, 115, 'tw_apply', 'admitted', '{"gsat": {"國文": 13, "英文": 14, "數學A": 15}}',
    'Robotics club lead', 'Hospital volunteer',
    E'Prepared the portfolio early.\nAlso tried <b>x</b> in the notes.', 'published',
    repeat('a', 64), repeat('1', 64), '2026-11-01 02:00:00+00'),

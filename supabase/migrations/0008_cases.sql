@@ -65,9 +65,11 @@ do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
     revoke all on case_submission, submission_rejection_daily, site_counter, case_public from anon;
+    revoke all on sequence case_submission_id_seq from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
     revoke all on case_submission, submission_rejection_daily, site_counter, case_public from authenticated;
+    revoke all on sequence case_submission_id_seq from authenticated;
   end if;
 end
 $$;

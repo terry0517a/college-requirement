@@ -235,9 +235,8 @@ def test_web_writer_cannot_write_schools(db):
     db.execute("set local role web_writer")
     for t in ("institution", "program"):
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
-            db.execute(f"delete from {t}")
-        db.rollback()
-        db.execute("set local role web_writer")
+            with db.transaction():
+                db.execute(f"delete from {t}")
 
 def test_site_counter_starts_at_zero(db):
     assert db.execute("select value from site_counter where key='cases_submitted'").fetchone() == (0,)
