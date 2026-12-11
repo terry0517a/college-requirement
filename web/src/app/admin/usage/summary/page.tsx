@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { connection } from 'next/server'
 import { getWriteSql } from '@/db/write-client'
 import { getDictionary } from '@/i18n/dictionaries'
+import { caseSummary } from '@/lib/cases/admin'
 import { taipeiDay } from '@/lib/server/taipei-time'
 import { getUsageStats } from '@/lib/usage/stats'
 import AdminShell from '../../AdminShell'
@@ -13,12 +14,14 @@ async function Summary() {
   const sql = getWriteSql()
   if (!sql) return <p>尚未設定 DATABASE_WRITE_URL，無法顯示統計。</p>
   const now = new Date()
-  const [s, dict] = await Promise.all([getUsageStats(sql, now), getDictionary('zh')])
+  const [s, cs, dict] = await Promise.all([getUsageStats(sql, now), caseSummary(sql, now), getDictionary('zh')])
   const items: [string, number][] = [
     ['累計不重複訪客（瀏覽器＋網路組合）', s.lifetime.visitors],
     ['累計造訪人次', s.lifetime.visits],
     ['累計瀏覽次數', s.lifetime.views],
     ['國家／地區數', s.lifetime.countries],
+    ['累計投稿案例數', cs.submittedEver],
+    ['目前公開案例數', cs.published],
   ]
   return (
     <div className="print-keep space-y-6">

@@ -1,5 +1,6 @@
 import { getWriteSql } from '@/db/write-client'
 import { isAdmin } from '@/lib/admin/guard'
+import { caseSummary } from '@/lib/cases/admin'
 import { taipeiDay } from '@/lib/server/taipei-time'
 import { getUsageStats, usageCsv } from '@/lib/usage/stats'
 
@@ -10,7 +11,8 @@ export async function GET(): Promise<Response> {
   const sql = getWriteSql()
   if (!sql) return new Response('Not configured', { status: 503, headers: NO_STORE })
   const now = new Date()
-  const csv = usageCsv(await getUsageStats(sql, now))
+  const [stats, cs] = await Promise.all([getUsageStats(sql, now), caseSummary(sql, now)])
+  const csv = usageCsv(stats, { submittedEver: cs.submittedEver, published: cs.published })
   return new Response(csv, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',

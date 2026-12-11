@@ -130,7 +130,7 @@ test('csv starts with a BOM and has the four sections', () => {
     monthly: [{ month: '2026-11', visitors: 2, views: 8 }],
     countries: [{ country: 'TW', visitors: 2 }, { country: null, visitors: 1 }],
   } as UsageStats
-  const csv = usageCsv(s)
+  const csv = usageCsv(s, { submittedEver: 12, published: 7 })
   expect(csv.startsWith('\uFEFF')).toBe(true)
   const lines = csv.slice(1).split('\n')
   for (const h of ['summary', 'daily', 'monthly', 'countries']) expect(lines).toContain(h)
@@ -140,4 +140,7 @@ test('csv starts with a BOM and has the four sections', () => {
   expect(lines).toContain('2026-11,2,8')
   expect(lines).toContain('TW,2')
   expect(lines).toContain(',1')
+  expect(lines).toContain('cases_submitted,12')
+  expect(lines).toContain('cases_published,7')
+  expect(usageCsv(s, null).split('\n')).not.toContain('cases_submitted,12')
 })
