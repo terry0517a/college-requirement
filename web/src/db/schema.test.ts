@@ -15,8 +15,14 @@ test('schema covers the expected tables', () => {
     'institution',
     'institution_stat',
     'program',
+    'rate_limit_event',
     'source',
     'strength',
+    'usage_daily',
+    'usage_monthly',
+    'visit_day',
+    'visit_month',
+    'visitor_seen',
   ])
 })
 
