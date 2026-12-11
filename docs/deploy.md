@@ -26,7 +26,7 @@
 
 ## 網站（Vercel）
 
-網站與管線共用同一個 Supabase 資料庫。公開頁面只讀資料（使用 `web_reader`）；使用統計與管理後台則透過另一個權限很窄的身分 `web_writer` 寫入，它只能寫入統計與後台用的資料表，不能改動學校資料。以下步驟由儲存庫擁有者做一次。
+網站與管線共用同一個 Supabase 資料庫。公開頁面只讀資料（使用 `web_reader`）；使用統計、案例投稿與管理後台則透過另一個權限很窄的身分 `web_writer` 寫入，它只能寫入統計、案例與後台用的資料表，不能改動學校資料。以下步驟由儲存庫擁有者做一次。
 
 1. **Supabase：建立網站專用的讀取帳號。** 到 Supabase 專案，左側選單 SQL Editor → New query，貼上下面這行，把 `<自訂強密碼>` 換成自己想的強密碼（請記下來），按 Run：
 
@@ -38,7 +38,7 @@
 
    接著取得連線字串：到 Supabase 專案 → Settings → Database → Connection string，Method 選 **Transaction pooler**（port 6543）。使用者名稱格式為 `web_reader.<project-ref>`（`<project-ref>` 就是 Supabase 網址中的那一串英數字），把密碼換成上面設定的強密碼，得到的字串即為 `DATABASE_URL`。
 
-   若 pooler 拒絕這個自訂角色登入，可暫時改用 `postgres` 使用者的 Transaction pooler 連線字串，公開頁面仍是只讀（程式不寫入），並在 GitHub Issue 記下原因，之後再修正。
+   若 pooler 拒絕這個自訂角色登入，可暫時改用 `postgres` 使用者的 Transaction pooler 連線字串（公開頁面程式仍只讀），並在 GitHub Issue 記下原因。**但 `postgres` 會略過資料列層級權限（RLS），已下架案例與管理連結雜湊在資料庫層就不受保護；這個替代做法必須在計畫 4b（案例投稿）上線前改回 `web_reader`。**
 
 2. **Vercel：匯入專案並設定環境變數。** 到 [vercel.com](https://vercel.com) 用 GitHub 帳號登入 → 首頁按 Add New → Project → 在 Import Git Repository 找到 `college-requirement`，按 Import → Root Directory 按 Edit，選 `web` → 展開 Environment Variables，新增兩個變數：
    - `DATABASE_URL`：步驟 1 得到的連線字串。
@@ -54,7 +54,7 @@
 
 ## 寫入身分與後台
 
-使用統計、案例投稿與 `/admin` 管理後台需要寫入資料庫，因此要多設定一個寫入身分 `web_writer`。三個環境變數（`DATABASE_WRITE_URL`、`ADMIN_PASSWORD`、`APP_SECRET`）任一沒設定時：公開頁面（包含案例列表與詳情）照常瀏覽，但不計人數、投稿表單送出時顯示「投稿功能暫時無法使用，請稍後再試。」、也無法登入後台（送出密碼後顯示「後台尚未設定」）。以下步驟由儲存庫擁有者做一次。
+使用統計、案例投稿與 `/admin` 管理後台需要寫入資料庫，因此要多設定一個寫入身分 `web_writer`。三個環境變數（`DATABASE_WRITE_URL`、`ADMIN_PASSWORD`、`APP_SECRET`）任一沒設定時：公開頁面（包含案例列表與詳情）照常瀏覽，但不計人數、投稿頁（`/zh/cases/new`）直接顯示「投稿功能暫時無法使用，請稍後再試。」而不顯示表單、也無法登入後台（送出密碼後顯示「後台尚未設定」）。以下步驟由儲存庫擁有者做一次。
 
 前置：先在正式資料庫套用 `supabase/migrations/0007_web_writer_usage.sql` 與 `supabase/migrations/0008_cases.sql`（做法同本文件第一節第 3 步的 `supabase db push`）。0007 建立 `web_writer` 角色與統計用資料表；0008 建立案例資料表與公開檢視表 `case_public`（`web_reader` 只能讀這個檢視表，讀不到管理連結雜湊與內容雜湊）。
 

@@ -1,7 +1,8 @@
 import 'server-only'
 import { createHash, randomBytes } from 'node:crypto'
 import type { ISql, Sql } from 'postgres'
-import { hmacHex } from '@/lib/server/secret'
+import { getWriteSql } from '@/db/write-client'
+import { getAppSecret, hmacHex } from '@/lib/server/secret'
 import { rateLimitCount, rateLimitHit } from '@/lib/server/rate-limit'
 import { taipeiDay } from '@/lib/server/taipei-time'
 import { contentHash, moderate, type Target } from './moderate'
@@ -15,6 +16,10 @@ export type SubmitResult =
 const MAX_ATTEMPTS_PER_HOUR = 30
 const MAX_SUCCESS_PER_DAY = 5
 const HOUR_MS = 60 * 60 * 1000
+
+// True when both the write connection and the app secret are configured, i.e. a
+// submission can actually be stored. Read per request (env can differ from build time).
+export const submissionsAvailable = (): boolean => getWriteSql() !== null && getAppSecret() !== null
 
 export const sha256Hex = (s: string) => createHash('sha256').update(s).digest('hex')
 

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { getWriteSql } from '@/db/write-client'
-import { submitCase } from './submit'
+import { submitCase, submissionsAvailable } from './submit'
 import type { CaseInput } from './types'
 
 const sql = getWriteSql()!
@@ -134,4 +134,21 @@ test('unknown or non-numeric school is a format error and stores nothing', async
 test('an unattributable source (no ip) still works and is limited as one source', async () => {
   const r = await submitCase(sql, good, { ...meta, ip: null })
   expect(r.ok).toBe(true)
+})
+
+test('submissionsAvailable needs both the write connection and a long enough secret', () => {
+  const saved = { url: process.env.DATABASE_WRITE_URL, secret: process.env.APP_SECRET }
+  try {
+    expect(submissionsAvailable()).toBe(true)
+    process.env.APP_SECRET = 'short'
+    expect(submissionsAvailable()).toBe(false)
+    delete process.env.APP_SECRET
+    expect(submissionsAvailable()).toBe(false)
+    process.env.APP_SECRET = saved.secret
+    delete process.env.DATABASE_WRITE_URL
+    expect(submissionsAvailable()).toBe(false)
+  } finally {
+    process.env.DATABASE_WRITE_URL = saved.url
+    process.env.APP_SECRET = saved.secret
+  }
 })
