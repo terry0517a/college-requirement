@@ -1,8 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import postgres from 'postgres'
 
-// Submissions are limited per source (5 per Taipei day, 30 attempts per hour) and every
-// e2e run comes from the same source. Before the tests, clear the submit counters so
+// Submissions are limited per source (5 per Taipei day, 30 attempts per hour), per network
+// (30 a day, 120 attempts an hour) and site-wide (300 a day), and every e2e run comes from
+// the same source. Before the tests, clear the submit counters so
 // repeated local runs on one day cannot hit the limit, and remove e2e cases left behind
 // by an aborted run (older than an hour, so a parallel worker's case is never touched).
 // Only on a *_test database.
@@ -31,7 +32,7 @@ async function withSql(fn: (sql: postgres.Sql) => Promise<unknown>) {
 
 test.beforeAll(async () => {
   await withSql(async (sql) => {
-    await sql`delete from rate_limit_event where purpose in ('submit', 'submit_attempt')`
+    await sql`delete from rate_limit_event where purpose in ('submit', 'submit_attempt', 'submit_net', 'submit_net_attempt', 'submit_all')`
     await sql`delete from case_submission
       where id >= 9100 and story like ${STORY_PREFIX + '%'} and created_at < now() - interval '1 hour'`
   })

@@ -87,6 +87,14 @@ describe('findContacts', () => {
   test.each(['2025/03/01 電話 0912345678', '0912345678 2025-03-01'])(
     'a phone next to a date is still a phone: %s', (s) => expect(findContacts(s)).toEqual(['phone']))
 
+  test.each([
+    '面試 @ NTU 博雅館', 'admitted @ 3.9 GPA', 'SAT @ 1520', 'studied @ home every night',
+    '在 FB 2025.03.20 公布名單', '系上 IG 2024.03.01 有貼', 'line 2025.3.1 收到通知', '依賴 python3 做專題', '信賴 abc123 老師',
+  ])('not a social handle: %s', (s) => expect(findContacts(s)).toEqual([]))
+
+  test.each(['09 2019.1.12 3', '0912 2005.3.4 8'])(
+    'a date inside a phone number does not hide it: %s', (s) => expect(findContacts(s)).toEqual(['phone']))
+
   test('several kinds come back de-duplicated in fixed order', () => {
     expect(findContacts('0912345678 a@b.com https://x.io')).toEqual(['url', 'email', 'phone'])
   })
@@ -105,10 +113,13 @@ test('ads', () => {
 test.each([
   '想要備審代寫可以加賴', '留學代辦歡迎私訊我', '補習班招生中，報名有優惠', 'use promo code ABC for a discount',
   '代辦服務，請洽詢', '優惠中，找我報名', 'discount for students, contact us', 'essay writing service',
+  '代寫備審，請聯絡我', '留學代辦，歡迎詢問',
 ])('ad with solicitation: %s', (s) => expect(hasAdKeyword(s)).toBe(true))
 
 test.each([
   '我沒有找代辦，全部自己準備', '學校優惠方案不多，學費很貴', 'I got a tuition discount as an in-state student',
   '備審沒有代寫，都是自己寫的', 'I got a discount on the admission fee', '我參加了代辦辦的說明會但沒用',
   '和室友相處融洽，學校優惠不多',
+  '我沒有找代辦，報名都是自己來', '報名費有低收入戶優惠', '沒找代辦，自己聯絡教授', '我有去代辦諮詢過但最後沒找',
+  '學長姐很歡迎我，學校宿舍有優惠', '學校的學費優惠其實不多，申請過程中遇到很多困難，最後學長姐說有問題歡迎找我', 'I got a tuition discount after I had to contact the financial aid office',
 ])('ordinary story mentioning these words is not an ad: %s', (s) => expect(hasAdKeyword(s)).toBe(false))

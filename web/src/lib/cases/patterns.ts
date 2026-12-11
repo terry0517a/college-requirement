@@ -53,19 +53,28 @@ const TW_ID_RE = new RegExp(`(?<![a-z])[a-z]${SEP}?[12]${DIG}{8}(?!\\d)`)
 // A platform word, then an optional "id"/"帳號"/"是"/colon, then a handle-like ASCII
 // token (4+ characters with a digit, "_", "." or "#", and not just a short number such as
 // a year), or the older "platform: anything" form, or "@handle" (spaces allowed after @).
-const PLATFORM = String.raw`(?<![a-z])(?:ig|instagram|line|fb|facebook|telegram|tg|wechat|whatsapp|discord|dc|threads|twitter)|微信|賴`
-const HANDLE = String.raw`(?<![a-z0-9_.#])(?=[a-z0-9_.#]*[0-9_.#])(?!\d{1,4}(?:\.\d+)?(?![a-z0-9_.#]))[a-z0-9_.#]{4,}`
+const PLATFORM = String.raw`(?<![a-z])(?:ig|instagram|line|fb|facebook|telegram|tg|wechat|whatsapp|discord|dc|threads|twitter)|微信|(?<![依信仰耍抵無])賴`
+const HANDLE = String.raw`(?<![a-z0-9_.#])(?=[a-z0-9_.#]*[0-9_.#])(?!(?:\d{1,4}(?:\.\d+)?|\d{2,4}\.\d{1,2}\.\d{1,2})(?![a-z0-9_.#]))[a-z0-9_.#]{4,}`
 const SOCIAL_RE = new RegExp(
   String.raw`(?<![a-z])(?:ig|instagram|line|fb|facebook|telegram|tg|wechat|whatsapp|discord|threads)(?:\s*id)?\s*[:：]\s*\S` +
     String.raw`|微信\s*[:：]?\s*[a-z0-9_-]{3,}` +
     `|(?:${PLATFORM})(?:\\s*(?:id|帳號|账号|是|[:：]))*\\s*${HANDLE}` +
-    String.raw`|(?<![a-z0-9._])@\s*[a-z0-9._]{3,}`,
+    String.raw`|(?<![a-z0-9._])@[a-z0-9._]{3,}` +
+    // With a space after "@" ("面試 @ NTU", "SAT @ 1520") only a handle-like token counts.
+    `|(?<![a-z0-9._])@\\s+${HANDLE}`,
 )
 const ADDRESS_RE = /[路街]\s*\d+\s*(?:號|巷|弄)|\d+\s*[巷弄]\s*\d*\s*[弄號]|段\s*\d+\s*號/
 
-// A full date (2025/03/01, 2024-09-01, 2026.09.12); blanked before the phone scan so a
-// date range ("2025/03/01 - 2025/03/20") does not read as one long number.
-const DATE_RE = /(?<!\d)(?:19|20)\d{2}[/.-]\d{1,2}[/.-]\d{1,2}(?!\d)/g
+// A full date (2025/03/01, 2024-09-01, 2026.09.12), or a range of two, blanked before the
+// phone scan so "2025/03/01 - 2025/03/20" does not read as one long number. Only when no
+// other digit group touches it (through separators), so a date cannot be used to hide
+// part of a phone number ("0912 2005.3.4 8").
+const DATE = String.raw`(?:19|20)\d{2}[/.-]\d{1,2}[/.-]\d{1,2}`
+const NEAR = String.raw`[\s\-_/,、・•*~|:;+=.]*`
+const DATE_RE = new RegExp(
+  String.raw`(?<!\d${NEAR})${DATE}(?:\s*(?:-|~|到|至|to)\s*${DATE})?(?!${NEAR}\d)`,
+  'g',
+)
 
 export function findContacts(s: string): ContactKind[] {
   const t = deobfuscate(fold(s))
@@ -85,15 +94,28 @@ const AD_KEYWORDS = [
   '補習班招生', '加賴', '加line', '折扣碼', '免費諮詢', '私訊我',
   'promo code', 'essay writing service', 'dm me',
 ].map((k) => k.replace(/\s+/g, ''))
-// Words a student may use in an ordinary story ("我沒有找代辦"); an ad only together
-// with a solicitation word.
+// Words a student may use in an ordinary story ("我沒有找代辦", "報名費有優惠"); an ad
+// only with a solicitation addressed to the reader within PROXIMITY characters.
 const AD_CONTEXT_WORDS = ['代辦', '代寫', '優惠', 'discount']
-const SOLICIT_CJK = /找我|聯絡|聯繫|私訊|加(?:我|賴|line|好友|ig|微信)|歡迎|洽詢|請洽|來洽|諮詢|報名/
-const SOLICIT_EN = /\b(?:contact|dm|message me|inbox me)\b/
+const PROXIMITY = 20
+const SOLICIT_CJK =
+  /找我|私訊|加(?:我|賴|line|好友|ig|微信)|聯絡我|聯繫我|請聯絡|請聯繫|歡迎(?:私訊|洽詢|詢問|報名|來電|聯絡|聯繫|加入|諮詢|找)|洽詢|請洽|來洽|立即報名|快來報名|報名請|招生/
+const SOLICIT_EN = /\b(?:contact (?:us|me)|dm|message me|inbox me)\b/
+
+// True when some occurrence of word and some match of cue are at most PROXIMITY
+// characters apart (gap between them, or overlapping).
+function near(text: string, word: string, cue: RegExp): boolean {
+  const cues = [...text.matchAll(new RegExp(cue.source, 'g'))].map((m) => [m.index, m.index + m[0].length])
+  for (let i = text.indexOf(word); i !== -1; i = text.indexOf(word, i + 1)) {
+    const end = i + word.length
+    if (cues.some(([a, b]) => a - end <= PROXIMITY && i - b <= PROXIMITY)) return true
+  }
+  return false
+}
 
 export function hasAdKeyword(s: string): boolean {
   const spaced = normalizeForScan(s)
   const t = spaced.replace(/\s+/g, '')
   if (AD_KEYWORDS.some((k) => t.includes(k))) return true
-  return AD_CONTEXT_WORDS.some((k) => t.includes(k)) && (SOLICIT_CJK.test(t) || SOLICIT_EN.test(spaced))
+  return AD_CONTEXT_WORDS.some((k) => near(t, k, SOLICIT_CJK) || near(spaced, k, SOLICIT_EN))
 }
