@@ -5,6 +5,8 @@ import type { ExploreParams } from './explore-params'
 import { searchInstitutions } from './queries/explore'
 import { listFields, listSources } from './queries/meta'
 import { getCompareItems } from './queries/compare'
+import { countCasesForPrograms, getCase, listCases, recentCases } from './queries/cases'
+import type { CaseResult } from './cases/types'
 import { getFitData } from './queries/fit-data'
 import { getProgram, listProgramIdsForPrerender as listProgramIds } from './queries/program'
 import { getSchool, listSchoolIdsForPrerender as listIds } from './queries/school'
@@ -76,7 +78,7 @@ export async function listProgramIdsForPrerender(limit: number, fallback = true)
 export async function getCompareItemsCached(idsCsv: string) {
   'use cache'
   cacheLife('hours')
-  cacheTag('institutions')
+  cacheTag('institutions', 'cases')
   const ids = idsCsv ? idsCsv.split(',').map(Number) : []
   return getCompareItems(ids)
 }
@@ -86,4 +88,40 @@ export async function getFitDataCached(country: 'TW' | 'US') {
   cacheLife('days')
   cacheTag('fit-data')
   return getFitData(country)
+}
+
+// Case submissions; every write invalidates the 'cases' tag.
+export async function listCasesCached(
+  country: 'TW' | 'US' | null,
+  institutionId: number | null,
+  programId: number | null,
+  year: number | null,
+  result: CaseResult | null,
+  page: number,
+) {
+  'use cache'
+  cacheLife('hours')
+  cacheTag('cases')
+  return listCases({ country, institutionId, programId, year, result, page })
+}
+
+export async function getCaseCached(id: number) {
+  'use cache'
+  cacheLife('hours')
+  cacheTag('cases')
+  return getCase(id)
+}
+
+export async function countCasesForProgramsCached(ids: number[]) {
+  'use cache'
+  cacheLife('hours')
+  cacheTag('cases')
+  return countCasesForPrograms([...new Set(ids)].sort((a, b) => a - b))
+}
+
+export async function recentCasesCached(institutionId: number, programId: number | null) {
+  'use cache'
+  cacheLife('hours')
+  cacheTag('cases')
+  return recentCases(institutionId, programId)
 }

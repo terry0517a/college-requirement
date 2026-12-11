@@ -63,3 +63,8 @@ test('US requirementSummary skips a newer year that has no SAT/ACT data', async 
   }
   expect(year).toBe(2024)
 })
+
+test('caseCount: TW program counts its public cases, US program counts the whole school', async () => {
+  const items = await getCompareItems([101, 102, 1002])
+  expect(items.map((i) => [i.programId, i.caseCount])).toEqual([[101, 1], [102, 0], [1002, 1]])
+})
