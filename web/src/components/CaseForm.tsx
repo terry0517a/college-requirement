@@ -1,6 +1,15 @@
 'use client'
 
-import { startTransition, useActionState, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import Link from 'next/link'
 import { submitCaseAction, type CaseFormState } from '@/app/[locale]/cases/actions'
 import type { Locale } from '@/i18n/config'
@@ -69,7 +78,38 @@ function profileScores(p: Profile): Record<string, string> {
   return out
 }
 
-export default function CaseForm({ locale, t, c }: { locale: Locale; t: T; c: C }) {
+type Props = { locale: Locale; t: T; c: C }
+
+/**
+ * With Cache Components, Next keeps a page it navigates away from inside a hidden React
+ * <Activity> instead of unmounting it. After a submission the form is therefore remounted
+ * (fresh, empty) as soon as it is hidden, so Back never shows the one-time manage link
+ * again and the token does not linger in hidden DOM.
+ */
+export default function CaseForm(props: Props) {
+  const [generation, setGeneration] = useState(0)
+  const submitted = useRef(false)
+  useLayoutEffect(
+    () => () => {
+      if (submitted.current) {
+        submitted.current = false
+        setGeneration((g) => g + 1)
+      }
+    },
+    [],
+  )
+  return (
+    <CaseFormBody
+      key={generation}
+      {...props}
+      onDone={() => {
+        submitted.current = true
+      }}
+    />
+  )
+}
+
+function CaseFormBody({ locale, t, c, onDone }: Props & { onDone: () => void }) {
   const [state, dispatch, pending] = useActionState<CaseFormState, FormData>(submitCaseAction, { status: 'idle' })
 
   const [query, setQuery] = useState('')
@@ -86,6 +126,10 @@ export default function CaseForm({ locale, t, c }: { locale: Locale; t: T; c: C 
   const requestNo = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const profile = useStoredProfile()
+
+  useEffect(() => {
+    if (state.status === 'done') onDone()
+  }, [state.status, onDone])
 
   const name = (x: { nameZh: string | null; nameEn: string | null }) => displayName(locale, x.nameZh, x.nameEn)
 
@@ -156,6 +200,12 @@ export default function CaseForm({ locale, t, c }: { locale: Locale; t: T; c: C 
   }
 
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // Enter in the school box picks a school; it never submits the form.
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      if (open && active >= 0 && options[active]) choose(options[active])
+      return
+    }
     if (!open || options.length === 0) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
@@ -163,9 +213,6 @@ export default function CaseForm({ locale, t, c }: { locale: Locale; t: T; c: C 
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       setActive((a) => (a <= 0 ? options.length - 1 : a - 1))
-    } else if (e.key === 'Enter' && active >= 0) {
-      e.preventDefault()
-      choose(options[active])
     } else if (e.key === 'Escape') {
       setOpen(false)
     }
@@ -320,7 +367,7 @@ export default function CaseForm({ locale, t, c }: { locale: Locale; t: T; c: C 
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-5">
+    <form method="post" onSubmit={onSubmit} noValidate className="space-y-5">
       {state.status === 'unavailable' && (
         <div role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
           {t.unavailable}
@@ -332,7 +379,7 @@ export default function CaseForm({ locale, t, c }: { locale: Locale; t: T; c: C 
           <ul className="list-disc pl-5">
             {errors.map((x, i) => {
               const label = fieldLabel(x.field)
-              return <li key={i}>{label ? `${label}：${message(x.code)}` : message(x.code)}</li>
+              return <li key={i}>{label ? `${label}${t.labelSep}${message(x.code)}` : message(x.code)}</li>
             })}
           </ul>
         </div>

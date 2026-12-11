@@ -7,8 +7,10 @@ import type { CaseResult, Channel } from './types'
 export type OwnCase = {
   id: number
   institutionId: number
-  institutionName: string
-  programName: string | null
+  institutionNameZh: string | null
+  institutionNameEn: string | null
+  programNameZh: string | null
+  programNameEn: string | null
   majorText: string | null
   applyYear: number
   channel: Channel
@@ -27,8 +29,10 @@ export async function findCaseByToken(sql: Sql, token: string): Promise<OwnCase 
     {
       id: number
       institution_id: number
-      iname: string
-      pname: string | null
+      i_zh: string | null
+      i_en: string | null
+      p_zh: string | null
+      p_en: string | null
       major_text: string | null
       apply_year: number
       channel: Channel
@@ -37,7 +41,7 @@ export async function findCaseByToken(sql: Sql, token: string): Promise<OwnCase 
       created_at: Date
     }[]
   >`
-    select c.id, c.institution_id, coalesce(i.name_zh, i.name_en) as iname, coalesce(p.name_zh, p.name_en) as pname,
+    select c.id, c.institution_id, i.name_zh as i_zh, i.name_en as i_en, p.name_zh as p_zh, p.name_en as p_en,
            c.major_text, c.apply_year, c.channel, c.result, c.status, c.created_at
     from case_submission c
     join institution i on i.id = c.institution_id
@@ -47,8 +51,10 @@ export async function findCaseByToken(sql: Sql, token: string): Promise<OwnCase 
   return {
     id: r.id,
     institutionId: r.institution_id,
-    institutionName: r.iname,
-    programName: r.pname,
+    institutionNameZh: r.i_zh,
+    institutionNameEn: r.i_en,
+    programNameZh: r.p_zh,
+    programNameEn: r.p_en,
     majorText: r.major_text,
     applyYear: r.apply_year,
     channel: r.channel,

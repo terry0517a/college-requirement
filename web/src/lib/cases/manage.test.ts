@@ -43,8 +43,10 @@ test('token finds and deletes exactly its own case, including a hidden one', asy
   expect(own).toEqual({
     id: a.id,
     institutionId: 1,
-    institutionName: '國立臺灣大學',
-    programName: expect.any(String),
+    institutionNameZh: '國立臺灣大學',
+    institutionNameEn: 'National Taiwan University',
+    programNameZh: '資訊工程學系',
+    programNameEn: null,
     majorText: null,
     applyYear: 115,
     channel: 'tw_apply',

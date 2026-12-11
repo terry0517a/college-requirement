@@ -44,7 +44,7 @@ async function withPrograms(rows: Row[]): Promise<CaseTarget[]> {
 
 /** Case-insensitive substring match on the Chinese or English name; 臺 and 台 match each other. */
 export async function searchCaseTargets(raw: string): Promise<CaseTarget[]> {
-  const q = raw.normalize('NFKC').trim().slice(0, MAX_QUERY)
+  const q = [...raw.normalize('NFKC').trim()].slice(0, MAX_QUERY).join('')
   if ([...q].length < 2) return []
   const norm = q.replaceAll('臺', '台')
   const like = `%${escapeLike(norm)}%`

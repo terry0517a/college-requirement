@@ -65,8 +65,41 @@ test('submit a case without logging in → success screen with a manage link →
     id = Number(href!.split('/').pop())
     // The token never appears in the page URL.
     expect(page.url()).not.toContain('/manage/')
+    const token = manage.split('/').pop()!
 
+    // One-time means one-time: navigate away in the app, come back, and the link is gone.
+    await page.locator('header').getByRole('link', { name: '探索' }).click()
+    await expect(page).toHaveURL(/\/zh\/explore/)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/zh\/cases\/new$/)
+    await expect(page.getByRole('button', { name: '送出' })).toBeVisible()
+    await expect(page.getByTestId('manage-link')).toHaveCount(0)
+    expect(await page.content()).not.toContain(token)
+
+    // Nothing issued from the manage page carries the token, except the page load itself
+    // and the delete server action posted to it.
+    const leaks: string[] = []
+    page.on('request', (req) => {
+      const isPageLoad = req.isNavigationRequest() && req.url() === manage
+      const isAction = req.method() === 'POST' && req.headers()['next-action'] !== undefined && req.url() === manage
+      if (isPageLoad || isAction) return
+      if (req.url().includes(token) || (req.postDataBuffer()?.toString('utf8') ?? '').includes(token)) leaks.push(`${req.method()} ${req.url()}`)
+    })
+    // Playwright cannot read sendBeacon Blob bodies: record them in the page (as usage.spec does).
+    await page.addInitScript(() => {
+      const w = window as unknown as { __beacons: string[] }
+      w.__beacons = []
+      const orig = navigator.sendBeacon.bind(navigator)
+      navigator.sendBeacon = (url: string | URL, data?: BodyInit | null) => {
+        if (data instanceof Blob) void data.text().then((t) => w.__beacons.push(`${String(url)} ${t}`))
+        else w.__beacons.push(`${String(url)} ${String(data ?? '')}`)
+        return orig(url, data)
+      }
+    })
     const res = await page.goto(manage)
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __beacons: string[] }).__beacons))
+      .toEqual([`/api/visit ${JSON.stringify({ path: '/zh/cases/manage' })}`])
     expect(res?.status()).toBe(200)
     expect(res?.headers()['referrer-policy']).toBe('no-referrer')
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
@@ -76,8 +109,46 @@ test('submit a case without logging in → success screen with a manage link →
     await page.getByRole('button', { name: '確定刪除' }).click()
     await expect(page).toHaveURL(/\/zh\/cases\?deleted=1/)
 
+    expect(leaks).toEqual([])
+
     // The link no longer works.
     expect((await page.goto(manage))?.status()).toBe(404)
+  } finally {
+    if (id !== null) {
+      const caseId = id
+      await withSql((sql) => sql`delete from case_submission where id = ${caseId}`)
+    }
+  }
+})
+
+test('deleting with a link that was just used lands on not found, without errors', async ({ page, context }) => {
+  let id: number | null = null
+  const errors: string[] = []
+  try {
+    await fillNtuCase(page, `${STORY_PREFIX} twice ${Date.now()}`)
+    const manage = await page.getByTestId('manage-link').inputValue()
+    id = Number((await page.getByRole('link', { name: '查看案例' }).getAttribute('href'))!.split('/').pop())
+
+    // Two tabs on the same link: the first deletes, then the second tries.
+    const first = await context.newPage()
+    await first.goto(manage)
+    await page.goto(manage)
+    page.on('pageerror', (e) => errors.push(e.message))
+    await first.getByRole('button', { name: '刪除這則案例' }).click()
+    await first.getByRole('button', { name: '確定刪除' }).click()
+    await expect(first).toHaveURL(/\/zh\/cases\?deleted=1/)
+
+    const redirects: string[] = []
+    page.on('response', (r) => {
+      const loc = r.headers()['location'] ?? r.headers()['x-action-redirect']
+      if (loc) redirects.push(loc)
+    })
+    await page.getByRole('button', { name: '刪除這則案例' }).click()
+    await page.getByRole('button', { name: '確定刪除' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('找不到頁面')
+    expect(page.url()).toBe(manage)
+    expect(redirects).toEqual([])
+    expect(errors).toEqual([])
   } finally {
     if (id !== null) {
       const caseId = id

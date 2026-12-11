@@ -4,6 +4,7 @@ import { hasLocale } from '@/i18n/config'
 import { getDictionary } from '@/i18n/dictionaries'
 import { getOwnCase } from '@/lib/cases/manage'
 import { formatDate } from '@/lib/format'
+import { displayName } from '@/lib/names'
 import { deleteOwnCaseAction } from '../../actions'
 import DeleteCase from './DeleteCase'
 
@@ -36,8 +37,10 @@ export default async function ManageCasePage({ params }: PageProps<'/[locale]/ca
   const result =
     own.result === 'admitted' && own.channel === 'tw_apply' ? c.resultPrimary : c.results[own.result]
   const rows: [string, string][] = [
-    [c.school, own.institutionName],
-    ...(own.programName ? [[c.program, own.programName] as [string, string]] : []),
+    [c.school, displayName(locale, own.institutionNameZh, own.institutionNameEn)],
+    ...(own.programNameZh || own.programNameEn
+      ? [[c.program, displayName(locale, own.programNameZh, own.programNameEn)] as [string, string]]
+      : []),
     ...(own.majorText ? [[c.major, own.majorText] as [string, string]] : []),
     [c.year, year],
     [c.channel, c.channels[own.channel]],

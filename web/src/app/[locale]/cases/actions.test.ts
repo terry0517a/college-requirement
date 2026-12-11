@@ -16,6 +16,22 @@ vi.mock('next/navigation', () => ({
   },
 }))
 
+const submitFail = { on: false }
+vi.mock('@/lib/cases/submit', async (orig) => {
+  const real = await orig<typeof import('@/lib/cases/submit')>()
+  return {
+    ...real,
+    submitCase: (...a: Parameters<typeof real.submitCase>) => {
+      if (submitFail.on) {
+        const e = new Error('duplicate key value violates … 0912345678')
+        e.name = 'PostgresError'
+        return Promise.reject(e)
+      }
+      return real.submitCase(...a)
+    },
+  }
+})
+
 import { deleteOwnCaseAction, submitCaseAction } from './actions'
 
 const sql = getWriteSql()!
@@ -110,4 +126,17 @@ test('a forged locale falls back to zh in the redirect', async () => {
   const r = await submitCaseAction(idle, form())
   if (r.status !== 'done' || r.token === null) throw new Error('no token')
   await expect(deleteOwnCaseAction('//evil.example' as never, r.token)).rejects.toThrow('REDIRECT:/zh/cases?deleted=1')
+})
+
+test('a database failure reports unavailable and logs only the error name', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  submitFail.on = true
+  try {
+    expect(await submitCaseAction(idle, form({ story: 'secret 0912345678' }))).toEqual({ status: 'unavailable' })
+    expect(log).toHaveBeenCalledTimes(1)
+    expect(log.mock.calls[0]).toEqual(['cases: submit failed', 'PostgresError'])
+  } finally {
+    submitFail.on = false
+    log.mockRestore()
+  }
 })

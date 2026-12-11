@@ -28,8 +28,9 @@ export async function GET(request: Request) {
     body = id === null ? [] : await byId(id)
   } else {
     // Normalised here so equivalent queries share one cache entry.
-    const q = (params.get('q') ?? '').normalize('NFKC').trim().slice(0, 100)
-    body = [...q].length < 2 ? [] : await search(q)
+    const q = (params.get('q') ?? '').normalize('NFKC').trim()
+    const q100 = [...q].slice(0, 100).join('')
+    body = [...q100].length < 2 ? [] : await search(q100)
   }
   return Response.json(body, { headers: { 'Cache-Control': 'public, max-age=300' } })
 }

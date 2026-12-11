@@ -30,8 +30,9 @@ export async function submitCaseAction(_prev: CaseFormState, formData: FormData)
   let result
   try {
     result = await submitCase(sql, read.input, { ip, ua, now: new Date(), secret })
-  } catch {
-    // Nothing about the submission is logged: it may hold personal data.
+  } catch (e) {
+    // Only the error name: the message or postgres error could carry submitted content.
+    console.error('cases: submit failed', e instanceof Error ? e.name : 'error')
     return { status: 'unavailable' }
   }
   if (result.ok === 'dropped') return { status: 'done', id: null, token: null }

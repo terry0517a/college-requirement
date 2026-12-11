@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Activity } from 'react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import zh from '@/i18n/zh.json'
+import en from '@/i18n/en.json'
 import type { CaseFormState } from '@/app/[locale]/cases/actions'
 import CaseForm from './CaseForm'
 
@@ -225,4 +227,47 @@ test('the honeypot is not reachable by keyboard or screen reader', () => {
   expect(trap.getAttribute('autocomplete')).toBe('off')
   expect(trap.closest('[aria-hidden="true"]')).not.toBeNull()
   expect(screen.queryByRole('textbox', { name: /website/i })).toBeNull()
+})
+
+test('the success screen and its token are dropped when the page is hidden (Back shows an empty form)', async () => {
+  const token = 'e'.repeat(64)
+  submit.mockResolvedValue({ status: 'done', id: 9300, token })
+  const page = (mode: 'visible' | 'hidden') => (
+    <Activity mode={mode}>
+      <CaseForm locale="zh" t={zh.caseForm} c={zh.cases} />
+    </Activity>
+  )
+  const { container, rerender } = render(page('visible'))
+  fireEvent.change(screen.getByLabelText('心得'), { target: { value: '已送出的心得' } })
+  fireEvent.click(screen.getByRole('button', { name: '送出' }))
+  expect((await screen.findByTestId('manage-link')) as HTMLInputElement).toBeTruthy()
+
+  await act(async () => rerender(page('hidden')))
+  // Not even in the hidden DOM.
+  await waitFor(() => expect(container.innerHTML).not.toContain(token))
+
+  await act(async () => rerender(page('visible')))
+  expect(screen.queryByTestId('manage-link')).toBeNull()
+  expect(screen.getByRole('button', { name: '送出' })).toBeTruthy()
+  expect((screen.getByLabelText('心得') as HTMLTextAreaElement).value).toBe('')
+})
+
+test('Enter in the school box never submits the form', async () => {
+  render(ui())
+  const box = screen.getByLabelText('學校')
+  fireEvent.change(box, { target: { value: '臺灣大學' } })
+  await screen.findByRole('option', { name: /國立臺灣大學/ })
+  const notCancelled = fireEvent.keyDown(box, { key: 'Enter' })
+  expect(notCancelled).toBe(false)
+  expect(submit).not.toHaveBeenCalled()
+  fireEvent.keyDown(box, { key: 'Escape' })
+  expect(fireEvent.keyDown(box, { key: 'Enter' })).toBe(false)
+})
+
+test('the form posts (never GET) and the summary uses the dictionary separator', async () => {
+  submit.mockResolvedValue({ status: 'error', errors: [{ field: 'story', reason: 'contact', code: 'contact_phone' }] })
+  const { container } = render(<CaseForm locale="en" t={en.caseForm} c={en.cases} />)
+  expect(container.querySelector('form')?.getAttribute('method')).toBe('post')
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+  expect((await screen.findByRole('alert')).textContent).toContain(`Story: ${en.caseForm.errors.contact_phone}`)
 })
