@@ -5,7 +5,7 @@ import type { ExploreParams } from './explore-params'
 import { searchInstitutions } from './queries/explore'
 import { listFields, listSources } from './queries/meta'
 import { getCompareItems } from './queries/compare'
-import { countCasesForPrograms, getCase, listCases, recentCases } from './queries/cases'
+import { countCasesForPrograms, getCase, listCaseIdsForSitemap, listCases, recentCases } from './queries/cases'
 import type { CaseResult } from './cases/types'
 import { getFitData } from './queries/fit-data'
 import { getProgram, listProgramIdsForPrerender as listProgramIds } from './queries/program'
@@ -124,4 +124,11 @@ export async function recentCasesCached(institutionId: number, programId: number
   cacheLife('hours')
   cacheTag('cases')
   return recentCases(institutionId, programId)
+}
+
+export async function listCaseIdsForSitemapCached(limit: number) {
+  'use cache'
+  cacheLife('hours')
+  cacheTag('cases')
+  return listCaseIdsForSitemap(limit)
 }

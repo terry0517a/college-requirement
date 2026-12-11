@@ -54,7 +54,8 @@ async function fillNtuCase(page: Page, story: string) {
 test('submit a case without logging in → success screen with a manage link → delete it with the link', async ({ page }) => {
   let id: number | null = null
   try {
-    await fillNtuCase(page, `${STORY_PREFIX} ${Date.now()}`)
+    const story = `${STORY_PREFIX} ${Date.now()}`
+    await fillNtuCase(page, story)
     const manageLink = page.getByTestId('manage-link')
     await expect(manageLink).toBeVisible()
     const manage = await manageLink.inputValue()
@@ -63,6 +64,11 @@ test('submit a case without logging in → success screen with a manage link →
     const href = await page.getByRole('link', { name: '查看案例' }).getAttribute('href')
     expect(href).toMatch(/^\/zh\/cases\/\d+$/)
     id = Number(href!.split('/').pop())
+    await page.getByRole('link', { name: '查看案例' }).click()
+    await expect(page).toHaveURL(new RegExp(`/zh/cases/${id}$`))
+    await expect(page.getByText(story)).toBeVisible()
+    await page.goBack()
+    await expect(page.getByRole('button', { name: '送出' })).toBeVisible()
     // The token never appears in the page URL.
     expect(page.url()).not.toContain('/manage/')
     const token = manage.split('/').pop()!
@@ -107,7 +113,8 @@ test('submit a case without logging in → success screen with a manage link →
     await expect(page.locator('main')).toContainText('資訊工程學系')
     await page.getByRole('button', { name: '刪除這則案例' }).click()
     await page.getByRole('button', { name: '確定刪除' }).click()
-    await expect(page).toHaveURL(/\/zh\/cases\?deleted=1/)
+    await expect(page).toHaveURL(/\/zh\/cases\?deleted=1$/)
+    await expect(page.getByText('案例已刪除')).toBeVisible()
 
     expect(leaks).toEqual([])
 
@@ -178,4 +185,77 @@ test('robots.txt keeps manage links out of search engines', async ({ request }) 
   const txt = await (await request.get('/robots.txt')).text()
   expect(txt).toContain('Disallow: /zh/cases/manage/')
   expect(txt).toContain('Disallow: /en/cases/manage/')
+})
+
+test.describe('public case list and detail', () => {
+  test('list shows the published seed cases and not the hidden one', async ({ page }) => {
+    await page.goto('/zh/cases')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('申請案例')
+    await expect(page.locator('a[href="/zh/cases/9001"]')).toBeVisible()
+    await expect(page.locator('a[href="/zh/cases/9002"]')).toBeVisible()
+    await expect(page.locator('a[href="/zh/cases/9003"]')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: '分享我的案例' }).first()).toHaveAttribute('href', '/zh/cases/new')
+  })
+
+  test('filters: result=rejected leaves only 9002; bad parameters are ignored', async ({ page }) => {
+    await page.goto('/zh/cases?result=rejected')
+    await expect(page.locator('a[href="/zh/cases/9002"]')).toBeVisible()
+    await expect(page.locator('a[href="/zh/cases/9001"]')).toHaveCount(0)
+    const res = await page.goto('/zh/cases?page=99999999999&school=abc&year=-1&result=nope')
+    expect(res?.status()).toBe(200)
+    await expect(page.locator('a[href="/zh/cases/9001"]')).toBeVisible()
+    const huge = await page.goto('/zh/cases?page=9999999')
+    expect(huge?.status()).toBe(200)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('申請案例')
+  })
+
+  test('?deleted=1 shows the deleted notice; the share button carries the school filter', async ({ page }) => {
+    await page.goto('/zh/cases?deleted=1&school=1')
+    await expect(page.getByText('案例已刪除')).toBeVisible()
+    await expect(page.getByRole('link', { name: '分享我的案例' }).first()).toHaveAttribute('href', '/zh/cases/new?school=1')
+  })
+
+  test('empty filter shows the empty state with a share button', async ({ page }) => {
+    await page.goto('/zh/cases?year=1')
+    await expect(page.getByText('還沒有符合的案例')).toBeVisible()
+    await expect(page.getByRole('link', { name: '分享我的案例' }).first()).toBeVisible()
+  })
+
+  test('detail page shows the fixed notice, the primary-route label and the date', async ({ page }) => {
+    const res = await page.goto('/zh/cases/9001')
+    expect(res?.status()).toBe(200)
+    await expect(page.getByText('使用者投稿，內容為投稿人自述，本站未查證')).toBeVisible()
+    await expect(page.locator('dl')).toContainText('正取')
+    await expect(page.getByText('投稿日期 2026-11-01')).toBeVisible()
+    await expect(page.getByRole('table')).toContainText('國文')
+    await expect(page.getByRole('link', { name: '看這所學校' })).toHaveAttribute('href', '/zh/schools/1')
+    await expect(page.getByRole('link', { name: '看這個校系' })).toHaveAttribute('href', '/zh/programs/101')
+  })
+
+  test('story HTML is shown as text, never as markup', async ({ page }) => {
+    await page.goto('/zh/cases/9001')
+    await expect(page.getByText('<b>x</b>')).toBeVisible()
+    await expect(page.locator('article b')).toHaveCount(0)
+  })
+
+  test('English detail page shows the English notice', async ({ page }) => {
+    await page.goto('/en/cases/9002')
+    await expect(page.getByText('Submitted by a user. Self-reported and not verified by this site.')).toBeVisible()
+    await expect(page.locator('dl')).toContainText('Rejected')
+  })
+
+  test('hidden and malformed case ids are real 404s', async ({ request }) => {
+    for (const path of ['/zh/cases/9003', '/zh/cases/abc', '/en/cases/9003', '/zh/cases/99999']) {
+      expect((await request.get(path)).status(), path).toBe(404)
+    }
+  })
+
+  test('sitemap lists the list page and published cases only', async ({ request }) => {
+    const xml = await (await request.get('/sitemap.xml')).text()
+    expect(xml).toContain('/zh/cases</loc>')
+    expect(xml).toContain('/zh/cases/9001<')
+    expect(xml).not.toContain('/cases/9003')
+    expect(xml).not.toContain('/cases/new')
+    expect(xml).not.toContain('/cases/manage')
+  })
 })
