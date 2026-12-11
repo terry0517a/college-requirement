@@ -153,14 +153,15 @@ export function moderate(input: CaseInput, target: Target | null, now: Date): Mo
     if (hasAdKeyword(t)) errors.push({ field: k, reason: 'ad', code: 'ad' })
   }
   if (errors.length > 0) return { ok: false, errors }
+  if (!target || year === null) return { ok: false, errors: [fmtErr('institutionId', 'schoolRequired')] }
 
   return {
     ok: true,
     value: {
-      institutionId: target!.institutionId,
+      institutionId: target.institutionId,
       programId,
       majorText: texts.majorText,
-      applyYear: year!,
+      applyYear: year,
       channel: input.channel as Channel,
       result: input.result as CaseResult,
       scores,

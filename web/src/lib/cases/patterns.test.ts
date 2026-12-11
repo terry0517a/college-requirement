@@ -29,6 +29,32 @@ describe('findContacts', () => {
     '系上有 120 人申請',
   ])('not a contact: %s', (s) => expect(findContacts(s)).toEqual([]))
 
+  test.each([
+    '我的電話 1 0912345678', '電話 0912345678 2024年', '電話 0912345678 15', '0912345678\n115',
+  ])('phone next to another digit run: %j', (s) => expect(findContacts(s)).toEqual(['phone']))
+
+  test.each(['身分證 A123456789 2024', 'A123456789 15', '2024 A123456789'])(
+    'ID next to another digit run: %j', (s) => expect(findContacts(s)).toEqual(['tw_id']))
+
+  test.each([
+    '0912/345/678', '0912_345_678', '0912,345,678', '0912、345、678', '0912\u200b345\u200b678', '(+886)912345678',
+    '+886 (0)912 345 678', '0912・345・678', '0912•345•678', '[0912]345678', '零九一二三四五六七八',
+  ])('other separators and Chinese digits: %j', (s) => expect(findContacts(s)).toEqual(['phone']))
+
+  test.each([
+    ['example dot com', ['url']], ['example[.]com', ['url']], ['example(dot)com', ['url']],
+    ['a(at)b.com', ['email']], ['a [at] b.com', ['email']], ['看 foo.ai 或 bar.link', ['url']],
+  ])('obfuscated %s → %j', (s, kinds) => expect(findContacts(s)).toEqual(kinds))
+
+  test('accepted false positive: a bare list of digits starting with 0 looks like a phone number', () => {
+    expect(findContacts('0 1 2 3 4 5 6 7 8 9')).toEqual(['phone'])
+  })
+
+  test.each([
+    'SAT 1520 ACT 34 GPA 3.95 rank 5', '錄取率 0.5 0.25 0.125 0.0625', '面試 09:30 在 2號館', '2026.09.12 面試',
+    '學測 國13 英14 數A15 自15 社14', '我在 2024 年 3 月 15 日面試，共 120 人', '第一二三志願都上了',
+  ])('not a contact (extra): %s', (s) => expect(findContacts(s)).toEqual([]))
+
   test('several kinds come back de-duplicated in fixed order', () => {
     expect(findContacts('0912345678 a@b.com https://x.io')).toEqual(['url', 'email', 'phone'])
   })
