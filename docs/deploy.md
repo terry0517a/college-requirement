@@ -56,6 +56,8 @@
 
 使用統計、案例投稿與 `/admin` 管理後台需要寫入資料庫，因此要多設定一個寫入身分 `web_writer`。三個環境變數（`DATABASE_WRITE_URL`、`ADMIN_PASSWORD`、`APP_SECRET`）任一沒設定時：公開頁面（包含案例列表與詳情）照常瀏覽，但不計人數、投稿頁（`/zh/cases/new`）直接顯示「投稿功能暫時無法使用，請稍後再試。」而不顯示表單、也無法登入後台（送出密碼後顯示「後台尚未設定」）。以下步驟由儲存庫擁有者做一次。
 
+> **部署順序：先在正式資料庫套用 0007 與 0008，再合併／部署計畫 4b 的程式。** 案例詳情頁與 sitemap 在建置時就會查詢 `case_public`，若程式先上線而 0008 尚未套用，Vercel 的建置會失敗。兩個遷移都只新增東西（新角色、新資料表、新檢視表），在程式上線前先套用是安全的。
+
 前置：先在正式資料庫套用 `supabase/migrations/0007_web_writer_usage.sql` 與 `supabase/migrations/0008_cases.sql`（做法同本文件第一節第 3 步的 `supabase db push`）。0007 建立 `web_writer` 角色與統計用資料表；0008 建立案例資料表與公開檢視表 `case_public`（`web_reader` 只能讀這個檢視表，讀不到管理連結雜湊與內容雜湊）。
 
 1. **Supabase：為 `web_writer` 設密碼並開啟登入。** 左側選單 SQL Editor → New query，貼上下面這行，把 `<自訂強密碼>` 換成自己想的強密碼（請記下來，不要與其他密碼相同），按 Run：
@@ -102,7 +104,7 @@
 以下項目需要由擁有者在正式環境手動確認，不可略過：
 
 1. 到 Vercel 專案 Settings → Environment Variables 查看 `DATABASE_URL`，使用者名稱必須是 `web_reader.` 開頭。若是 `postgres.` 開頭，`postgres` 會略過資料列層級權限（RLS），已下架案例與兩個雜湊欄的保護就只剩程式層；請改回 `web_reader`（做法見上方「網站（Vercel）」步驟 1），並在案例投稿功能上線前完成。若暫時無法改，到 GitHub 開一個 Issue 記錄。
-2. 在正式資料庫套用 `0007_web_writer_usage.sql` 與 `0008_cases.sql`，再依本節步驟 1–5 完成設定。
+2. **在合併或部署計畫 4b 之前**，先在正式資料庫套用 `0007_web_writer_usage.sql` 與 `0008_cases.sql`（建置時會查詢 `case_public`，順序反過來會讓 Vercel 建置失敗；兩者都只新增東西，可以提前套用），再依本節步驟 1–5 完成設定。
 3. 上線後開 `/admin/usage`，自己瀏覽幾個頁面後重新整理，確認「今天」的數字有增加，並記下畫面上的統計起始日。
 4. 上線後自己投一則測試案例（內容不含個資），確認它出現在該校系頁；用成功頁的管理連結刪除它；再到 `/admin/usage` 確認累計投稿數有計入這一則（刪除後累計數不減少，目前公開數則減少）。
 5. 確認 `https://<你的網址>/zh/cases/manage/<任意字串>` 顯示找不到，且回應標頭含 `Referrer-Policy: no-referrer`。
