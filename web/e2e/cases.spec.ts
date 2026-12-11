@@ -259,3 +259,51 @@ test.describe('public case list and detail', () => {
     expect(xml).not.toContain('/cases/manage')
   })
 })
+
+test.describe('cases on school, program and compare pages', () => {
+  test('school page: toc entry, seed case 9001 shown, hidden 9003 not, no Reddit link on a TW school', async ({ page }) => {
+    await page.goto('/zh/schools/1')
+    await expect(page.getByRole('navigation').getByRole('link', { name: '案例' }).first()).toBeVisible()
+    const section = page.locator('section#cases')
+    await expect(section.locator('a[href="/zh/cases/9001"]')).toBeVisible()
+    await expect(section.locator('a[href="/zh/cases/9003"]')).toHaveCount(0)
+    await expect(section.getByRole('link', { name: '看全部' })).toHaveAttribute('href', '/zh/cases?school=1')
+    await expect(page.locator('a[href*="reddit.com"]')).toHaveCount(0)
+  })
+
+  test('school page without cases invites the first one', async ({ page }) => {
+    await page.goto('/zh/schools/2')
+    const link = page.locator('section#cases').getByRole('link', { name: '還沒有案例，分享你的' })
+    await expect(link).toBeVisible()
+    expect(await link.getAttribute('href')).toContain('school=2')
+  })
+
+  test('program page lists only that program\'s cases', async ({ page }) => {
+    await page.goto('/zh/programs/101')
+    const section = page.locator('section#cases')
+    await expect(section.locator('a[href="/zh/cases/9001"]')).toBeVisible()
+    await expect(section.locator('a[href="/zh/cases/9003"]')).toHaveCount(0)
+    await expect(section.getByRole('link', { name: '看全部' })).toHaveAttribute('href', '/zh/cases?school=1&program=101')
+  })
+
+  test('US school page has a safe external Reddit search link with a note', async ({ page }) => {
+    await page.goto('/zh/schools/10')
+    const link = page.locator('a[href*="reddit.com"]')
+    await expect(link).toHaveCount(1)
+    const href = (await link.getAttribute('href')) ?? ''
+    expect(href).toContain('https://www.reddit.com/r/collegeresults/search/?q=')
+    expect(href).toContain('Stanford%20University')
+    expect(href).toContain('restrict_sr=1')
+    await expect(link).toHaveAttribute('target', '_blank')
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer nofollow')
+    await expect(page.locator('section#cases').getByText('外部網站，非本站內容')).toBeVisible()
+  })
+
+  test('compare page has a case-count row linking to each program\'s cases', async ({ page }) => {
+    await page.goto('/zh/compare?ids=101,1002')
+    const row = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '案例數' }) })
+    await expect(row).toBeVisible()
+    await expect(row.locator('a[href="/zh/cases?school=1&program=101"]')).toBeVisible()
+    await expect(row.locator('a[href="/zh/cases?school=10"]')).toBeVisible()
+  })
+})
