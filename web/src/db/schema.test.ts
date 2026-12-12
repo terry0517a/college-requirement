@@ -10,14 +10,18 @@ test('schema covers the expected tables', () => {
   expect(tables.map((t) => getTableConfig(t).name).sort()).toEqual([
     'admission_requirement',
     'admission_stat',
+    'case_public',
+    'case_submission',
     'cost',
     'field',
     'institution',
     'institution_stat',
     'program',
     'rate_limit_event',
+    'site_counter',
     'source',
     'strength',
+    'submission_rejection_daily',
     'usage_daily',
     'usage_monthly',
     'visit_day',
@@ -38,6 +42,17 @@ test.each(tables.map((t) => [getTableConfig(t).name, t] as const))(
     }
   },
 )
+
+test('seed has two published cases and one hidden, and the counter matches', async () => {
+  const published = await sql<{ id: number }[]>`select id from case_public order by id`
+  expect(published.map((r) => r.id)).toEqual([9001, 9002])
+  const [hidden] = await sql<{ n: number }[]>`
+    select count(*)::int as n from case_submission where status = 'hidden'`
+  expect(hidden.n).toBe(1)
+  const [counter] = await sql<{ value: string }[]>`
+    select value from site_counter where key = 'cases_submitted'`
+  expect(Number(counter.value)).toBe(3)
+})
 
 afterAll(async () => {
   await sql.end()

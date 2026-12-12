@@ -131,6 +131,21 @@ insert into strength (institution_id, topic_id, topic_name, field_name, works_co
   (10, 'T2004', 'Biomedical Imaging', 'Medicine', 300, 5500, 4, 5, 'https://openalex.org/institutions/I97018004', '2026-10-30 03:00:00+00'),
   (10, 'T2005', 'Climate Science', 'Environmental Science', 120, 2000, 5, 5, 'https://openalex.org/institutions/I97018004', '2026-10-30 03:00:00+00');
 
+-- Case submissions (9001 and 9002 published, 9003 hidden) ----------------------
+insert into case_submission (id, institution_id, program_id, major_text, apply_year, channel, result, scores,
+  projects_text, experiences_text, story, status, manage_token_hash, content_hash, created_at) values
+  (9001, 1, 101, null, 115, 'tw_apply', 'admitted', '{"gsat": {"國文": 13, "英文": 14, "數學A": 15}}',
+   'Robotics club lead', 'Hospital volunteer',
+   E'Prepared the portfolio early.\nAlso tried <b>x</b> in the notes.', 'published',
+   repeat('a', 64), repeat('1', 64), '2026-11-01 02:00:00+00'),
+  (9002, 10, null, 'Computer Science', 2026, 'us_rd', 'rejected', '{"sat": 1500}',
+   null, null, 'Strong application, but not this year.', 'published',
+   repeat('b', 64), repeat('2', 64), '2026-11-02 02:00:00+00'),
+  (9003, 1, 102, null, 115, 'tw_star', 'waitlisted', '{}',
+   null, null, 'Taken down by an admin.', 'hidden',
+   repeat('c', 64), repeat('3', 64), '2026-11-03 02:00:00+00');
+update site_counter set value = 3 where key = 'cases_submitted';
+
 -- Sequences ------------------------------------------------------------------
 select setval('source_id_seq', 1000);
 select setval('institution_id_seq', 1000);
@@ -140,3 +155,4 @@ select setval('admission_requirement_id_seq', 1000);
 select setval('cost_id_seq', 1000);
 select setval('strength_id_seq', 1000);
 select setval('institution_stat_id_seq', 1000);
+select setval('case_submission_id_seq', 9100);

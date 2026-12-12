@@ -8,6 +8,7 @@ import { displayName } from '@/lib/names'
 import type { ProgramDetail } from '@/lib/queries/program'
 import { safeHttpUrl } from '@/lib/url'
 import { parseId } from '@/lib/ids'
+import CaseSection from '@/components/CaseSection'
 import CompareButton from '@/components/CompareButton'
 import FitBadge from '@/components/FitBadge'
 import DistributionTable from '@/components/DistributionTable'
@@ -144,6 +145,12 @@ function ProgramView({ detail, locale, dict }: { detail: ProgramDetail; locale: 
           </section>
         </>
       )}
+
+      <section id="cases" className="scroll-mt-16 space-y-3">
+        <h2 className={h2}>{dict.cases.sectionTitle}</h2>
+        {/* US programs are school-level, so they show the school's cases */}
+        <CaseSection institutionId={i.id} programId={i.country === 'TW' ? p.id : null} locale={locale} dict={dict} />
+      </section>
     </div>
   )
 }

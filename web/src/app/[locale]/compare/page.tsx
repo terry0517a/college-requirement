@@ -169,6 +169,18 @@ function CompareTable({ items, locale, dict }: { items: CompareItem[]; locale: L
       render: (i) => (i.topStrengthFields.length ? i.topStrengthFields.join(listSep(locale)) : <Dash />),
     },
     {
+      label: dict.cases.caseCount,
+      render: (i) => (
+        <Link
+          href={`/${locale}/cases?school=${i.institution.id}${i.institution.country === 'TW' ? `&program=${i.programId}` : ''}`}
+          prefetch={false}
+          className="text-brand hover:underline"
+        >
+          {i.caseCount}
+        </Link>
+      ),
+    },
+    {
       label: t.sources,
       render: (i) =>
         i.sources.length ? (

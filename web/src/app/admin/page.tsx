@@ -4,7 +4,7 @@ import { requireAdmin } from '@/lib/admin/guard'
 
 async function Gate() {
   await requireAdmin()
-  return redirect('/admin/usage')
+  return redirect('/admin/cases')
 }
 
 export default function AdminIndex() {

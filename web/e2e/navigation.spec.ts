@@ -60,3 +60,18 @@ test('no horizontal page scroll on profile, results and compare with a saved pro
     expect(overflow, path).toBeLessThanOrEqual(0)
   }
 })
+
+test('header has a cases link, on desktop and on a phone', async ({ page }) => {
+  await page.goto('/zh')
+  await page.locator('header').getByRole('link', { name: '案例' }).click()
+  await expect(page).toHaveURL(/\/zh\/cases$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('申請案例')
+  await page.setViewportSize({ width: 375, height: 700 })
+  await page.goto('/en')
+  const link = page.locator('header').getByRole('link', { name: 'Cases' })
+  await expect(link).toBeVisible()
+  await link.click()
+  await expect(page).toHaveURL(/\/en\/cases$/)
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+})

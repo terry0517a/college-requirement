@@ -1,6 +1,7 @@
 import 'server-only'
 import { sql } from '@/db/client'
 import type { SieveStep } from '@/db/types'
+import { countCasesForInstitution, countCasesForPrograms } from './cases'
 import { getProgram, toNum } from './program'
 
 type Range = { p25: number; p75: number } | null
@@ -29,6 +30,7 @@ export type CompareItem = {
   tuition: { year: number; local: number | null; outOfState: number | null; currency: string } | null
   topStrengthFields: string[]
   sources: Prov[]
+  caseCount: number
 }
 
 const iso = (d: Date | string) => new Date(d).toISOString()
@@ -108,6 +110,12 @@ async function getCompareItem(id: number): Promise<CompareItem | null> {
     if (!cur || p.fetchedAt > cur.fetchedAt) m.set(k, p)
   }
 
+  // US programs are school-level, so they show every case of the school.
+  const caseCount =
+    d.institution.country === 'US'
+      ? await countCasesForInstitution(instId)
+      : ((await countCasesForPrograms([d.program.id]))[d.program.id] ?? 0)
+
   return {
     programId: d.program.id,
     programNameZh: d.program.nameZh,
@@ -125,5 +133,6 @@ async function getCompareItem(id: number): Promise<CompareItem | null> {
     tuition: cost ? { year: cost.year, local: cost.local, outOfState: cost.oos, currency: cost.currency } : null,
     topStrengthFields: strengthRows.map((r) => r.name),
     sources: [...m.values()],
+    caseCount,
   }
 }

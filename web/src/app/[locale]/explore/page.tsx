@@ -3,7 +3,7 @@ import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import { hasLocale, type Locale } from '@/i18n/config'
 import { getDictionary, type Dictionary } from '@/i18n/dictionaries'
-import { parseExploreParams } from '@/lib/explore-params'
+import { parseExploreParams, toQueryString } from '@/lib/explore-params'
 import { getFields, searchInstitutionsCached } from '@/lib/data'
 import ExploreFilters from '@/components/ExploreFilters'
 import InstitutionCard from '@/components/InstitutionCard'
@@ -67,7 +67,15 @@ async function Results({
           ))}
         </ul>
       )}
-      <Pagination params={params} total={total} locale={locale} dict={dict} />
+      <Pagination
+        params={params}
+        total={total}
+        dict={dict}
+        hrefFor={(page) => {
+          const qs = toQueryString(params, { page })
+          return `/${locale}/explore${qs ? `?${qs}` : ''}`
+        }}
+      />
     </>
   )
 }

@@ -1,4 +1,5 @@
 import {
+  bigint,
   bigserial,
   char,
   date,
@@ -173,4 +174,58 @@ export const usageDaily = pgTable(
 export const usageMonthly = pgTable('usage_monthly', {
   month: char('month', { length: 7 }).primaryKey(),
   visitors: integer('visitors').notNull(),
+})
+
+// Case submissions (migration 0008). case_submission and the two small tables are
+// written through the write connection; public pages read only case_public.
+
+export const caseSubmission = pgTable('case_submission', {
+  id: serial('id').primaryKey(),
+  institutionId: integer('institution_id').notNull(),
+  programId: integer('program_id'),
+  majorText: text('major_text'),
+  applyYear: integer('apply_year').notNull(),
+  channel: text('channel').notNull(),
+  result: text('result').notNull(),
+  scores: jsonb('scores').$type<Record<string, unknown>>().notNull().default({}),
+  projectsText: text('projects_text'),
+  experiencesText: text('experiences_text'),
+  story: text('story'),
+  status: text('status').notNull().default('published'),
+  manageTokenHash: char('manage_token_hash', { length: 64 }).notNull(),
+  contentHash: char('content_hash', { length: 64 }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  statusChangedAt: timestamp('status_changed_at', { withTimezone: true, mode: 'date' }),
+})
+
+// Mirror of the case_public view (published rows, no hashes, no status). Declared
+// as a table only so columns can be typed; it is never created from here.
+export const casePublic = pgTable('case_public', {
+  id: integer('id').notNull(),
+  institutionId: integer('institution_id').notNull(),
+  programId: integer('program_id'),
+  majorText: text('major_text'),
+  applyYear: integer('apply_year').notNull(),
+  channel: text('channel').notNull(),
+  result: text('result').notNull(),
+  scores: jsonb('scores').$type<Record<string, unknown>>().notNull(),
+  projectsText: text('projects_text'),
+  experiencesText: text('experiences_text'),
+  story: text('story'),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull(),
+})
+
+export const submissionRejectionDaily = pgTable(
+  'submission_rejection_daily',
+  {
+    day: date('day', { mode: 'string' }).notNull(),
+    reason: text('reason').notNull(),
+    count: integer('count').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.reason] })],
+)
+
+export const siteCounter = pgTable('site_counter', {
+  key: text('key').primaryKey(),
+  value: bigint('value', { mode: 'number' }).notNull(),
 })

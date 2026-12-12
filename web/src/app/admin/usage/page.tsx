@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { connection } from 'next/server'
 import { getWriteSql } from '@/db/write-client'
+import { caseSummary } from '@/lib/cases/admin'
 import { getUsageStats, type UsageStats } from '@/lib/usage/stats'
 import AdminShell from '../AdminShell'
 
@@ -72,7 +73,8 @@ async function Stats() {
   await connection()
   const sql = getWriteSql()
   if (!sql) return <p>尚未設定 DATABASE_WRITE_URL，無法顯示統計。</p>
-  const s = await getUsageStats(sql, new Date())
+  const now = new Date()
+  const [s, cs] = await Promise.all([getUsageStats(sql, now), caseSummary(sql, now)])
   return (
     <>
       <p className="mb-4 text-sm text-subtle">{s.since ? `自 ${s.since} 起統計` : '尚無統計資料'}</p>
@@ -81,6 +83,8 @@ async function Stats() {
         <Big label="累計造訪人次" value={s.lifetime.visits} />
         <Big label="累計瀏覽次數" value={s.lifetime.views} />
         <Big label="國家／地區數" value={s.lifetime.countries} />
+        <Big label="累計投稿案例數" value={cs.submittedEver} />
+        <Big label="目前公開案例數" value={cs.published} />
       </div>
       {s.visitorRows >= 100000 && (
         <p className="mt-4 rounded border border-line p-3 text-sm">

@@ -9,6 +9,7 @@ import { safeHttpUrl } from '@/lib/url'
 import { displayName } from '@/lib/names'
 import { parseId } from '@/lib/ids'
 import type { SchoolDetail } from '@/lib/queries/school'
+import CaseSection from '@/components/CaseSection'
 import CompareButton from '@/components/CompareButton'
 import FavoriteButton from '@/components/FavoriteButton'
 import FitSummary, { FitBudgetNote } from '@/components/FitSummary'
@@ -63,6 +64,7 @@ function SchoolView({ school, locale, dict }: { school: SchoolDetail; locale: Lo
     { id: 'admissions', label: t.admissions },
     { id: 'strengths', label: t.strengths },
     { id: 'costs', label: t.costs },
+    { id: 'cases', label: dict.cases.section },
     { id: 'sources', label: t.sources },
   ]
   const fieldName = (f: { nameZh: string; nameEn: string }) => (locale === 'zh' ? f.nameZh : f.nameEn)
@@ -263,6 +265,24 @@ function SchoolView({ school, locale, dict }: { school: SchoolDetail; locale: Lo
                 labels={labels}
               />
             </div>
+          )}
+        </section>
+
+        <section id="cases" className="scroll-mt-16 space-y-3">
+          <h2 className="text-xl font-semibold">{dict.cases.sectionTitle}</h2>
+          <CaseSection institutionId={i.id} programId={null} locale={locale} dict={dict} />
+          {i.country === 'US' && i.nameEn && (
+            <p className="text-sm">
+              <a
+                href={`https://www.reddit.com/r/collegeresults/search/?q=${encodeURIComponent(i.nameEn)}&restrict_sr=1`}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="text-brand underline"
+              >
+                {dict.cases.reddit}
+              </a>
+              <span className="text-subtle"> ({dict.cases.externalNote})</span>
+            </p>
           )}
         </section>
 

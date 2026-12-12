@@ -1,30 +1,30 @@
 import Link from 'next/link'
-import type { Locale } from '@/i18n/config'
 import type { Dictionary } from '@/i18n/dictionaries'
-import { PAGE_SIZE, toQueryString, type ExploreParams } from '@/lib/explore-params'
+import { PAGE_SIZE } from '@/lib/explore-params'
 
 export default function Pagination({
   params,
   total,
-  locale,
+  hrefFor,
   dict,
+  pageSize = PAGE_SIZE,
+  label,
 }: {
-  params: ExploreParams
+  params: { page: number }
   total: number
-  locale: Locale
+  hrefFor: (page: number) => string
   dict: Dictionary
+  pageSize?: number
+  label?: string
 }) {
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const pages = Math.max(1, Math.ceil(total / pageSize))
   const pastEnd = total > 0 && params.page > pages
   if (pages <= 1 && !pastEnd) return null
-  const href = (page: number) => {
-    const qs = toQueryString(params, { page })
-    return `/${locale}/explore${qs ? `?${qs}` : ''}`
-  }
+  const href = hrefFor
   const t = dict.explore
   const cls = 'rounded border border-line px-3 py-1 hover:border-brand'
   return (
-    <nav aria-label={t.pagination} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+    <nav aria-label={label ?? t.pagination} className="flex flex-wrap items-center justify-between gap-2 text-sm">
       {pastEnd ? (
         <Link href={href(pages)} prefetch={false} className={cls}>
           {t.page.replace('{page}', String(pages)).replace('{pages}', String(pages))}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
+import { beaconPath } from '@/lib/usage/page-type'
 
 export default function VisitBeacon() {
   const pathname = usePathname()
@@ -9,7 +10,8 @@ export default function VisitBeacon() {
   useEffect(() => {
     if (last.current === pathname) return
     last.current = pathname
-    const body = JSON.stringify({ path: pathname })
+    // Never the raw path: a case manage link carries its token.
+    const body = JSON.stringify({ path: beaconPath(pathname) })
     try {
       if (typeof navigator.sendBeacon === 'function') {
         navigator.sendBeacon('/api/visit', new Blob([body], { type: 'application/json' }))

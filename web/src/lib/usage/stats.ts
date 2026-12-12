@@ -112,7 +112,7 @@ function cell(v: string | number | null): string {
 }
 
 // UTF-8 with a BOM so Excel reads it correctly. Four sections, each with a title line.
-export function usageCsv(s: UsageStats): string {
+export function usageCsv(s: UsageStats, cases: { submittedEver: number; published: number } | null): string {
   const row = (...v: (string | number | null)[]) => v.map(cell).join(',')
   const lines: string[] = [
     'summary',
@@ -122,6 +122,7 @@ export function usageCsv(s: UsageStats): string {
     row('lifetime_visits', s.lifetime.visits),
     row('lifetime_views', s.lifetime.views),
     row('countries', s.lifetime.countries),
+    ...(cases ? [row('cases_submitted', cases.submittedEver), row('cases_published', cases.published)] : []),
     '',
     'daily',
     row('day', 'visitors', 'views'),

@@ -71,30 +71,48 @@ jobs:
           PGHOST: localhost
           PGUSER: postgres
         run: bash scripts/test-db.sh
+      # The migrations create web_reader and web_writer as NOLOGIN. In CI only, let them
+      # log in with a throwaway password (this database exists for one run and is never
+      # reachable from outside) so the tests exercise the real restricted roles: a grant
+      # missing from a migration then fails the run instead of passing as a superuser.
+      - name: Let the restricted roles log in (CI only)
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+        run: |
+          psql -v ON_ERROR_STOP=1 -d collegedata_web_test \
+            -c "alter role web_writer login password 'ci-only'" \
+            -c "alter role web_reader login password 'ci-only'"
+      # Unit tests: writes go through web_writer. Reads stay on the superuser because
+      # several tests insert and inspect fixtures in school tables and the schema checks
+      # read information_schema, which a restricted role cannot do.
       - name: Unit tests
         working-directory: web
         env:
           DATABASE_URL: postgresql://postgres@localhost/collegedata_web_test
-          DATABASE_WRITE_URL: postgresql://postgres@localhost/collegedata_web_test
+          DATABASE_WRITE_URL: postgresql://web_writer:ci-only@localhost/collegedata_web_test
           APP_SECRET: ci-test-secret-0123456789abcdef
           ADMIN_PASSWORD: ci-test-admin-password
         run: npm test
       - name: Build
         working-directory: web
         env:
-          DATABASE_URL: postgresql://postgres@localhost/collegedata_web_test
-          DATABASE_WRITE_URL: postgresql://postgres@localhost/collegedata_web_test
+          DATABASE_URL: postgresql://web_reader:ci-only@localhost/collegedata_web_test
+          DATABASE_WRITE_URL: postgresql://web_writer:ci-only@localhost/collegedata_web_test
           APP_SECRET: ci-test-secret-0123456789abcdef
           ADMIN_PASSWORD: ci-test-admin-password
         run: npm run build
       - name: Install Playwright browser
         working-directory: web
         run: npx playwright install --with-deps chromium
+      # The app under test runs as web_reader and web_writer.
       - name: End-to-end tests
         working-directory: web
         env:
-          DATABASE_URL: postgresql://postgres@localhost/collegedata_web_test
-          DATABASE_WRITE_URL: postgresql://postgres@localhost/collegedata_web_test
+          DATABASE_URL: postgresql://web_reader:ci-only@localhost/collegedata_web_test
+          DATABASE_WRITE_URL: postgresql://web_writer:ci-only@localhost/collegedata_web_test
+          # Specs clear counters and fixtures with the superuser; the app itself runs as above.
+          E2E_FIXTURE_URL: postgresql://postgres@localhost/collegedata_web_test
           APP_SECRET: ci-test-secret-0123456789abcdef
           ADMIN_PASSWORD: ci-test-admin-password
         run: npm run test:e2e

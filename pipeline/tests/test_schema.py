@@ -2,6 +2,7 @@ import pytest, psycopg
 from collegedata.sources import ensure_source
 
 USAGE_TABLES = ("rate_limit_event", "visit_day", "visit_month", "visitor_seen", "usage_daily", "usage_monthly")
+CASE_TABLES = ("case_submission", "submission_rejection_daily", "site_counter")
 DATA_TABLES = ("source", "institution", "program", "admission_stat", "admission_requirement",
                "cost", "strength", "field", "institution_stat", "fetch_log", "cac_fetch")
 
@@ -30,11 +31,15 @@ def test_anon_read_policies(db):
     for r in db.execute("select tablename, policyname, cmd, roles from pg_policies where schemaname='public'"):
         pol.setdefault(r[0], set()).add((r[1], r[2], tuple(r[3])))
     assert "fetch_log" not in pol
-    for t in _public_tables(db) - {"fetch_log", "cac_fetch", *USAGE_TABLES}:
-        assert pol.get(t) == {
+    for t in _public_tables(db) - {"fetch_log", "cac_fetch", *USAGE_TABLES, *CASE_TABLES}:
+        expected = {
             (f"{t}_anon_read", "SELECT", ("anon",)),
             (f"{t}_web_reader_read", "SELECT", ("web_reader",)),
-        }, t
+        }
+        if t in ("institution", "program"):
+            # 0008 lets web_writer read these two so case submissions can link to them.
+            expected.add((f"{t}_web_writer_read", "SELECT", ("web_writer",)))
+        assert pol.get(t) == expected, t
 
 def test_openalex_id_unique(db):
     sid = db.execute("insert into source(code,name,url) values('s','s','u') returning id").fetchone()[0]
@@ -177,3 +182,99 @@ def test_usage_tables_grant_nothing_to_anon_or_authenticated(db):
         " where table_schema = 'public' and table_name = any(%s) and grantee in ('anon', 'authenticated')",
         (list(USAGE_TABLES),)).fetchall()
     assert rows == []
+
+
+_case_n = 0
+
+def _seed_case(db, status="published", content_hash=None):
+    """One institution, one program and one case; returns their ids."""
+    global _case_n
+    _case_n += 1
+    sid = ensure_source(db, "hipo")
+    iid = db.execute(
+        "insert into institution(country_code,name_en,domain,source_id,source_url,fetched_at)"
+        " values ('TW','Case U',%s,%s,'https://example.test/',now()) returning id",
+        (f"case{_case_n}.example.edu.tw", sid)).fetchone()[0]
+    pid = db.execute(
+        "insert into program(institution_id,name_zh,source_id,source_url,fetched_at)"
+        " values (%s,'測試系',%s,'https://example.test/',now()) returning id", (iid, sid)).fetchone()[0]
+    cid = db.execute(
+        "insert into case_submission(institution_id,program_id,apply_year,channel,result,story,"
+        " status,manage_token_hash,content_hash) values (%s,%s,115,'tw_apply','admitted','hi',%s,%s,%s)"
+        " returning id",
+        (iid, pid, status, f"t{_case_n}".ljust(64, "0"),
+         content_hash or f"c{_case_n}".ljust(64, "0"))).fetchone()[0]
+    return iid, pid, cid
+
+
+def test_web_reader_sees_only_published_cases_without_hashes(db):
+    _seed_case(db, status="published"); _seed_case(db, status="hidden")
+    db.execute("set local role web_reader")
+    assert db.execute("select count(*) from case_public").fetchone()[0] == 1
+    cols = {d.name for d in db.execute("select * from case_public limit 0").description}
+    assert not ({"manage_token_hash", "content_hash", "status"} & cols)
+    assert cols == {"id", "institution_id", "program_id", "major_text", "apply_year", "channel",
+                    "result", "scores", "projects_text", "experiences_text", "story", "created_at"}
+
+@pytest.mark.parametrize("table", CASE_TABLES)
+def test_web_reader_cannot_read_case_base_tables(db, table):
+    db.execute("set local role web_reader")
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        db.execute(f"select count(*) from {table}")
+
+def test_web_writer_manages_cases_and_reads_schools(db):
+    iid, pid, cid = _seed_case(db)
+    db.execute("set local role web_writer")
+    db.execute("update case_submission set status='hidden' where id=%s", (cid,))
+    db.execute("select count(*) from institution"); db.execute("select count(*) from program")
+    db.execute("update site_counter set value = value + 1 where key='cases_submitted'")
+    db.execute("insert into submission_rejection_daily(day, reason, count) values ('2026-12-01','spam',1)")
+    db.execute("delete from case_submission where id=%s", (cid,))
+
+def test_web_writer_cannot_write_schools(db):
+    db.execute("set local role web_writer")
+    for t in ("institution", "program"):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with db.transaction():
+                db.execute(f"delete from {t}")
+
+def test_site_counter_starts_at_zero(db):
+    assert db.execute("select value from site_counter where key='cases_submitted'").fetchone() == (0,)
+
+def test_deleting_program_keeps_case_and_deleting_school_removes_it(db):
+    iid, pid, cid = _seed_case(db)
+    db.execute("delete from program where id=%s", (pid,))
+    assert db.execute("select program_id from case_submission where id=%s", (cid,)).fetchone() == (None,)
+    db.execute("delete from institution where id=%s", (iid,))
+    assert db.execute("select count(*) from case_submission where id=%s", (cid,)).fetchone()[0] == 0
+
+def test_duplicate_content_hash_is_rejected(db):
+    h = "d" * 64
+    _seed_case(db, content_hash=h)
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        _seed_case(db, content_hash=h)
+
+def test_case_check_constraints(db):
+    iid, pid, cid = _seed_case(db)
+    for col, bad in (("channel", "nope"), ("result", "nope"), ("status", "nope")):
+        with pytest.raises(psycopg.errors.CheckViolation):
+            with db.transaction():
+                db.execute(f"update case_submission set {col}=%s where id=%s", (bad, cid))
+
+def test_case_tables_only_have_writer_policy(db):
+    for t in CASE_TABLES:
+        rows = db.execute("select policyname, cmd, roles from pg_policies where tablename=%s", (t,)).fetchall()
+        assert rows == [(f"{t}_web_writer_all", "ALL", ["web_writer"])], t
+
+def test_case_objects_grant_nothing_to_anon_or_authenticated(db):
+    rows = db.execute(
+        "select table_name, grantee from information_schema.role_table_grants"
+        " where table_schema = 'public' and table_name = any(%s) and grantee in ('anon', 'authenticated')",
+        ([*CASE_TABLES, "case_public"],)).fetchall()
+    assert rows == []
+
+def test_anon_cannot_read_case_public(db):
+    db.execute("grant usage on schema public to anon")
+    db.execute("set local role anon")
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        db.execute("select count(*) from case_public")

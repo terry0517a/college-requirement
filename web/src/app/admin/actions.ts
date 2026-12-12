@@ -1,11 +1,13 @@
 'use server'
 
 import { cookies, headers } from 'next/headers'
+import { updateTag } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { getWriteSql } from '@/db/write-client'
 import { checkPassword } from '@/lib/admin/password'
 import { requireAdmin } from '@/lib/admin/guard'
 import { SESSION_COOKIE, SESSION_HOURS, createSessionToken } from '@/lib/admin/session'
+import { deleteCase, setCaseStatus } from '@/lib/cases/admin'
 import { clientInfo } from '@/lib/server/client-info'
 import { rateLimitCount, rateLimitHit, rateLimitRelease } from '@/lib/server/rate-limit'
 import { getAppSecret, hmacHex } from '@/lib/server/secret'
@@ -48,11 +50,36 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     path: '/admin',
     maxAge: SESSION_HOURS * 60 * 60,
   })
-  redirect('/admin/usage')
+  redirect('/admin/cases')
 }
 
 export async function logoutAction(): Promise<void> {
   await requireAdmin()
   ;(await cookies()).delete({ name: SESSION_COOKIE, path: '/admin' })
   redirect('/admin/login')
+}
+
+// Case actions are public endpoints: each one checks the session and the id itself, and
+// ends with updateTag('cases') so the cached public pages drop a takedown at once.
+const validId = (id: unknown): id is number => typeof id === 'number' && Number.isSafeInteger(id) && id > 0 && id <= 2147483647
+
+async function changeCase(id: number, run: (sql: NonNullable<ReturnType<typeof getWriteSql>>, id: number) => Promise<unknown>) {
+  await requireAdmin()
+  const sql = getWriteSql()
+  if (sql && validId(id)) {
+    await run(sql, id)
+    updateTag('cases')
+  }
+}
+
+export async function hideCaseAction(id: number): Promise<void> {
+  await changeCase(id, (sql, i) => setCaseStatus(sql, i, 'hidden', new Date()))
+}
+
+export async function restoreCaseAction(id: number): Promise<void> {
+  await changeCase(id, (sql, i) => setCaseStatus(sql, i, 'published', new Date()))
+}
+
+export async function deleteCaseAction(id: number): Promise<void> {
+  await changeCase(id, (sql, i) => deleteCase(sql, i))
 }

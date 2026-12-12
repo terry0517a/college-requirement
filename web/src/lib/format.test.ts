@@ -1,4 +1,4 @@
-import { formatDate, formatMoney, formatPercent, formatRange } from './format'
+import { fillTemplate, formatDate, formatMoney, formatPercent, formatRange } from './format'
 
 test('formatDate renders YYYY-MM-DD in Asia/Taipei', () => {
   expect(formatDate(new Date('2026-10-30T03:00:00Z'), 'zh')).toBe('2026-10-30')
@@ -22,4 +22,11 @@ test('formatPercent', () => {
 test('formatRange', () => {
   expect(formatRange({ p25: 740, p75: 780 })).toBe('740–780')
   expect(formatRange(null)).toBe('—')
+})
+
+test('fillTemplate inserts user text literally, in one pass', () => {
+  expect(fillTemplate('{school} {program} {year}', { school: 'A$&B', program: "$'x$`{year}", year: '115' })).toBe(
+    "A$&B $'x$`{year} 115",
+  )
+  expect(fillTemplate('{a} {missing}', { a: '1' })).toBe('1 {missing}')
 })

@@ -11,7 +11,7 @@ vi.mock('next/navigation', () => ({
   redirect: (to: string) => { throw new Error(`REDIRECT:${to}`) },
 }))
 
-import { loginAction } from './actions'
+import { deleteCaseAction, hideCaseAction, loginAction, restoreCaseAction } from './actions'
 
 const sql = getWriteSql()!
 const form = (pw: string) => { const f = new FormData(); f.set('password', pw); return f }
@@ -26,7 +26,7 @@ test('wrong password is reported and sets no cookie', async () => {
 })
 
 test('right password sets the session cookie and redirects', async () => {
-  await expect(loginAction({ error: null }, form(process.env.ADMIN_PASSWORD!))).rejects.toThrow('REDIRECT:/admin/usage')
+  await expect(loginAction({ error: null }, form(process.env.ADMIN_PASSWORD!))).rejects.toThrow('REDIRECT:/admin/cases')
   expect(set).toHaveBeenCalledTimes(1)
   expect(set.mock.calls[0][0]).toBe('admin_session')
   expect(await sql`select 1 from rate_limit_event where purpose = 'login_fail'`).toHaveLength(0)
@@ -56,4 +56,13 @@ test('attempts made while locked out add no rows', async () => {
   }
   expect(await sql`select 1 from rate_limit_event where purpose = 'login_fail'`).toHaveLength(before.length)
   expect(before).toHaveLength(5)
+})
+
+test('case actions called without a session redirect to login and change nothing', async () => {
+  const state = async () => await sql`select id, status from case_submission where id between 9001 and 9003 order by id`
+  const before = await state()
+  for (const act of [hideCaseAction, restoreCaseAction, deleteCaseAction]) {
+    for (const id of [9001, 9003]) await expect(act(id)).rejects.toThrow('REDIRECT:/admin/login')
+  }
+  expect(await state()).toEqual(before)
 })

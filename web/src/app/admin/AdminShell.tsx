@@ -9,6 +9,7 @@ async function Gate({ children }: { children: React.ReactNode }) {
     <>
       <div className="mb-6 flex items-center gap-4 border-b border-line pb-3 text-sm">
         <nav className="flex gap-4">
+          <Link href="/admin/cases" className="font-semibold">案例管理</Link>
           <Link href="/admin/usage" className="font-semibold">使用統計</Link>
         </nav>
         <form action={logoutAction} className="ml-auto">
